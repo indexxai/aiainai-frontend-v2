@@ -24,6 +24,7 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
   const [request, setRequest] = useState('');
   const [live, setLive] = useState<LiveStep | null>(null);
   const [error, setError] = useState('');
+  const [reply, setReply] = useState('');
   const [tab, setTab] = useState<'code' | 'preview'>('code');
   const [reload, setReload] = useState(0);
   const abort = useRef<AbortController | null>(null);
@@ -50,13 +51,19 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     const text = request.trim();
     if (!text || building) return;
     setError('');
+    setReply('');
     setDraft(null);
     setRequest('');
     setLive({ request: text, note: '', changed: [], removed: [], running: true });
+    let said = '';
+    let touched = false;
     const ctrl = new AbortController();
     abort.current = ctrl;
     const outcome = await buildApp(app.id, text, ctrl.signal, {
-      onNote: (t) => setLive((s) => s && { ...s, note: s.note + t }),
+      onNote: (t) => {
+        said += t;
+        setLive((s) => s && { ...s, note: s.note + t });
+      },
       onFileStart: (p) => {
         setWriting(p);
         setSelected(p);
@@ -65,12 +72,14 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
       },
       onFileDelta: (p, t) => setFiles((f) => ({ ...f, [p]: (f[p] ?? '') + t })),
       onFileEnd: (p, content) => {
+        touched = true;
         setWriting(null);
         setFiles((f) => ({ ...f, [p]: content }));
         setDone((d) => ({ ...d, [p]: content }));
         setLive((s) => s && { ...s, changed: s.changed.includes(p) ? s.changed : [...s.changed, p] });
       },
       onFileRemoved: (p) => {
+        touched = true;
         const drop = (m: Record<string, string>) =>
           Object.fromEntries(Object.entries(m).filter(([k]) => k !== p));
         setFiles(drop);
@@ -82,6 +91,8 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     abort.current = null;
     setWriting(null);
     setLive(null);
+    if (!touched)
+      setReply(said.trim() || 'Jack did not change any files. Try describing the app in a bit more detail.');
     if (outcome.kind === 'done' || outcome.kind === 'error') {
       setApp(outcome.app);
       setFiles(toMap(outcome.app.files));
@@ -167,6 +178,9 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
       </div>
 
       {error && <Banner tone="danger">{error}</Banner>}
+      {reply && !error && (
+        <Banner tone="neutral" icon="sparkles">{`Jack replied but didn't write any files: ${reply}`}</Banner>
+      )}
 
       <form
         className="apw-ask"
@@ -245,7 +259,7 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
       <div className="apw-split" data-tab={tab}>
         <section className="apw-code" aria-label="Code">
           <ul className="apw-tree">
-            {paths.length === 0 && <li className="apw-none">No files yet. Tell Jack what to build below.</li>}
+            {paths.length === 0 && <li className="apw-none">No files yet. Tell Jack what to build above.</li>}
             {paths.map((p) => (
               <li key={p}>
                 <button className="apw-file" aria-current={p === selected} onClick={() => select(p)}>

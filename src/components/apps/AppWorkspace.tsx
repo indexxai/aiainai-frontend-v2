@@ -4,6 +4,7 @@ import { api } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { buildApp, type AppData } from '@/lib/apps/build';
 import { buildPreview, languageOf, sortPaths } from '@/lib/apps/preview';
+import { VoiceField } from '@/components/voice/Voice';
 import { Banner, Button, Icon } from '@/ui';
 import './apps.css';
 
@@ -167,6 +168,72 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
 
       {error && <Banner tone="danger">{error}</Banner>}
 
+      <form
+        className="apw-ask"
+        data-empty={paths.length === 0}
+        data-busy={building}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void start();
+        }}
+      >
+        <label className="apw-ask-title" htmlFor="apw-ask-input">
+          <Icon name="sparkles" size={18} />
+          {building
+            ? writing
+              ? `Jack is writing ${writing}…`
+              : 'Jack is working on it…'
+            : paths.length
+              ? 'What should Jack change?'
+              : 'What should Jack build?'}
+        </label>
+        <VoiceField value={request} onChange={setRequest} maxLength={4000} className="apw-ask-voice">
+          <textarea
+            id="apw-ask-input"
+            className="apw-prompt"
+            rows={paths.length ? 2 : 3}
+            maxLength={4000}
+            autoFocus
+            placeholder={
+              paths.length
+                ? 'e.g. add a dark mode toggle, or make the buttons bigger'
+                : 'Describe your app, e.g. a tip calculator with a dark theme. Type, or tap the mic and say it.'
+            }
+            value={request}
+            disabled={building}
+            onChange={(e) => setRequest(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void start();
+              }
+            }}
+          />
+        </VoiceField>
+        <div className="apw-ask-row">
+          {!paths.length && !building ? (
+            <span className="apw-ideas">
+              {IDEAS.map((i) => (
+                <button key={i} type="button" className="apw-idea" onClick={() => setRequest(i)}>
+                  {i}
+                </button>
+              ))}
+            </span>
+          ) : (
+            <span className="apw-hint">Enter to send · Shift+Enter for a new line</span>
+          )}
+          {building ? (
+            <Button variant="secondary" icon="square" onClick={() => void stop()}>
+              Stop
+            </Button>
+          ) : (
+            <Button variant="primary" icon="send" type="submit" disabled={!request.trim()}>
+              {paths.length ? 'Change' : 'Build'}
+            </Button>
+          )}
+        </div>
+      </form>
+
       <div className="apw-tabs" role="tablist">
         {(['code', 'preview'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className="apw-tab" onClick={() => setTab(t)}>
@@ -276,46 +343,15 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
           </ol>
         )}
       </section>
-
-      <form
-        className="apw-composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void start();
-        }}
-      >
-        <textarea
-          className="apw-prompt"
-          rows={2}
-          maxLength={4000}
-          placeholder={
-            paths.length
-              ? 'What should Jack change?'
-              : 'What should Jack build? e.g. a tip calculator with a dark theme'
-          }
-          value={request}
-          disabled={building}
-          onChange={(e) => setRequest(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              void start();
-            }
-          }}
-        />
-        {building ? (
-          <Button variant="secondary" icon="square" onClick={() => void stop()}>
-            Stop
-          </Button>
-        ) : (
-          <Button variant="primary" icon="send" type="submit" disabled={!request.trim()}>
-            {paths.length ? 'Change' : 'Build'}
-          </Button>
-        )}
-      </form>
     </div>
   );
 }
+
+const IDEAS = [
+  'A to-do list that remembers my tasks',
+  'A tip calculator with a dark theme',
+  'A habit tracker with a weekly view',
+];
 
 const toMap = (files: { path: string; content: string }[]) =>
   Object.fromEntries(files.map((f) => [f.path, f.content]));

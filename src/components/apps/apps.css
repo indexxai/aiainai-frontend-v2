@@ -272,30 +272,113 @@
   cursor: default;
 }
 
-/* Prompt box */
-.apw-composer {
+/* Ask Jack: the first thing on the page */
+.apw-ask {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg, 16px);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-composer);
+}
+.apw-ask[data-empty='true'] {
+  padding: 20px;
+  animation: apw-glow 2.6s ease-in-out infinite;
+}
+.apw-ask[data-busy='true'] {
+  border-color: var(--ink-muted);
+}
+.apw-ask-title {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  position: sticky;
-  bottom: 0;
-  padding: 8px 0 0;
-  background: var(--bg);
+  font: 600 16px/24px var(--font-sans);
+  color: var(--ink);
+}
+.apw-ask[data-empty='true'] .apw-ask-title {
+  font-size: 20px;
+  line-height: 28px;
+}
+.apw-ask[data-busy='true'] .apw-ask-title svg {
+  animation: apw-spin 1.4s linear infinite;
+}
+.apw-ask-voice {
+  width: 100%;
 }
 .apw-prompt {
-  flex: 1;
+  width: 100%;
   box-sizing: border-box;
   resize: vertical;
-  padding: 10px 12px;
+  padding: 12px 52px 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--ink);
-  font: 400 14px/22px var(--font-sans);
+  font: 400 16px/24px var(--font-sans);
 }
 .apw-prompt:focus {
   outline: 0;
-  border-color: var(--line-strong);
+  border-color: var(--ink-muted);
+}
+.apw-prompt::placeholder {
+  color: var(--ink-faint);
+}
+.apw-ask-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.apw-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.apw-idea {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: 400 13px/20px var(--font-sans);
+  cursor: pointer;
+}
+.apw-idea:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.apw-hint {
+  color: var(--ink-faint);
+  font: 400 12px/18px var(--font-sans);
+}
+@keyframes apw-glow {
+  0%,
+  100% {
+    box-shadow:
+      var(--shadow-composer),
+      0 0 0 0 rgba(160, 160, 175, 0.35);
+  }
+  50% {
+    box-shadow:
+      var(--shadow-composer),
+      0 0 0 6px rgba(160, 160, 175, 0.1);
+  }
+}
+@keyframes apw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apw-ask[data-empty='true'],
+  .apw-ask[data-busy='true'] .apw-ask-title svg {
+    animation: none;
+  }
 }
 
 @media (max-width: 860px) {

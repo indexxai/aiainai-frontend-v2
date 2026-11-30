@@ -1,8 +1,10 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { buildApp, type AppData } from '@/lib/apps/build';
+import { KINDS, kindOf } from '@/lib/apps/kinds';
 import { buildPreview, languageOf, sortPaths } from '@/lib/apps/preview';
 import { VoiceField } from '@/components/voice/Voice';
 import { Banner, Button, Icon } from '@/ui';
@@ -16,6 +18,8 @@ type LiveStep = { request: string; note: string; changed: string[]; removed: str
  */
 export function AppWorkspace({ initial }: { initial: AppData }) {
   const [app, setApp] = useState(initial);
+  const kind = kindOf(app.kind);
+  const info = KINDS[kind];
   const [files, setFiles] = useState<Record<string, string>>(() => toMap(initial.files));
   const [done, setDone] = useState<Record<string, string>>(() => toMap(initial.files));
   const [selected, setSelected] = useState(initial.files[0]?.path ?? '');
@@ -157,6 +161,10 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     <div className="apw">
       <div className="apw-head">
         <div className="apw-title">
+          <Link className="apw-back" href={kind === 'mobile' ? '/apps?tab=mobile' : '/apps'}>
+            <Icon name="arrow-left" size={14} />
+            {info.title}
+          </Link>
           <h1 className="title-md">{app.name}</h1>
           <span className="apw-meta">
             {paths.length} {paths.length === 1 ? 'file' : 'files'} · {app.credits} credits used
@@ -209,9 +217,7 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
             maxLength={4000}
             autoFocus
             placeholder={
-              paths.length
-                ? 'e.g. add a dark mode toggle, or make the buttons bigger'
-                : 'Describe your app, e.g. a tip calculator with a dark theme. Type, or tap the mic and say it.'
+              paths.length ? 'e.g. add a dark mode toggle, or make the buttons bigger' : info.askPlaceholder
             }
             value={request}
             disabled={building}
@@ -227,7 +233,7 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
         <div className="apw-ask-row">
           {!paths.length && !building ? (
             <span className="apw-ideas">
-              {IDEAS.map((i) => (
+              {info.ideas.map((i) => (
                 <button key={i} type="button" className="apw-idea" onClick={() => setRequest(i)}>
                   {i}
                 </button>
@@ -313,17 +319,31 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
             </Button>
           </div>
           {html ? (
-            <iframe
-              key={reload}
-              className="apw-frame"
-              title={`${app.name} preview`}
-              sandbox="allow-scripts allow-forms allow-modals"
-              srcDoc={html}
-            />
+            kind === 'mobile' ? (
+              <div className="apw-stage">
+                <div className="apw-phone">
+                  <iframe
+                    key={reload}
+                    className="apw-phone-screen"
+                    title={`${app.name} preview`}
+                    sandbox="allow-scripts allow-forms allow-modals"
+                    srcDoc={html}
+                  />
+                </div>
+              </div>
+            ) : (
+              <iframe
+                key={reload}
+                className="apw-frame"
+                title={`${app.name} preview`}
+                sandbox="allow-scripts allow-forms allow-modals"
+                srcDoc={html}
+              />
+            )
           ) : (
             <div className="apw-blank">
               <Icon name="eye" size={24} />
-              <span>The app appears here as soon as Jack has written its page.</span>
+              <span>{`Your ${info.noun} appears here as soon as Jack has written its first page.`}</span>
             </div>
           )}
         </section>
@@ -360,12 +380,6 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     </div>
   );
 }
-
-const IDEAS = [
-  'A to-do list that remembers my tasks',
-  'A tip calculator with a dark theme',
-  'A habit tracker with a weekly view',
-];
 
 const toMap = (files: { path: string; content: string }[]) =>
   Object.fromEntries(files.map((f) => [f.path, f.content]));

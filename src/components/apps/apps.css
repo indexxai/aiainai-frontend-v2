@@ -406,3 +406,64 @@
   color: var(--ink-faint);
   font-weight: 400;
 }
+
+/* Back link above the title */
+.apw-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: var(--ink-muted);
+  font: 500 13px/18px var(--font-sans);
+  text-decoration: none;
+}
+.apw-back:hover {
+  color: var(--ink);
+}
+
+/* Mobile preview: a 390 x 844 phone shown at 72% so it fits beside the code. */
+.apw-stage {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: var(--surface-sunken, rgba(127, 127, 127, 0.08));
+}
+.apw-phone {
+  position: relative;
+  flex: none;
+  width: calc(390px * 0.72 + 20px);
+  height: calc(844px * 0.72 + 20px);
+  padding: 10px;
+  box-sizing: border-box;
+  border-radius: 40px;
+  background: #111;
+  box-shadow:
+    0 0 0 2px #2a2a2a,
+    0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.apw-phone::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: 72px;
+  height: 18px;
+  margin-left: -36px;
+  border-radius: 12px;
+  background: #111;
+  z-index: 1;
+  pointer-events: none;
+}
+.apw-phone-screen {
+  display: block;
+  width: 390px;
+  height: 844px;
+  border: 0;
+  border-radius: 30px;
+  background: #fff;
+  transform: scale(0.72);
+  transform-origin: top left;
+}

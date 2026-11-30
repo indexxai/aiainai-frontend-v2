@@ -2464,6 +2464,8 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
+            kind: "website" | "mobile";
+            /** @enum {string} */
             status: "idle" | "building" | "ready" | "stopped" | "failed";
             fileCount: number;
             credits: number;
@@ -2471,6 +2473,11 @@ export interface components {
         };
         CreateAppDto: {
             name: string;
+            /**
+             * @default website
+             * @enum {string}
+             */
+            kind: "website" | "mobile";
         };
         AppFileDto: {
             /** @example index.html */
@@ -2488,6 +2495,8 @@ export interface components {
         AppDto: {
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "website" | "mobile";
             /** @enum {string} */
             status: "idle" | "building" | "ready" | "stopped" | "failed";
             fileCount: number;

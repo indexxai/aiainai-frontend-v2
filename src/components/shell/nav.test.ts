@@ -26,7 +26,7 @@ describe('navigation', () => {
       'Approvals',
       'Projects',
       'Docs',
-      'Apps',
+      'Websites & apps',
       'Image',
       'Files',
       'Wallet',

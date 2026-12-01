@@ -401,6 +401,15 @@
   color: var(--ink);
 }
 
+.ch-yays-ic {
+  display: block;
+  width: 14px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: url('/brand/yays-icon.png') center / contain no-repeat;
+  mask: url('/brand/yays-icon.png') center / contain no-repeat;
+}
+
 .ch-answer {
   display: flex;
   flex-direction: column;

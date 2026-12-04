@@ -893,9 +893,3 @@
 .jk-pub-url {
   box-sizing: border-box;
 }
-
-.jk-home-bunny {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: -8px;
-}

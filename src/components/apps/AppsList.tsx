@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import { api, type Schemas } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { KIND_LIST, KINDS, kindOf, type AppKind } from '@/lib/apps/kinds';
@@ -10,6 +10,7 @@ import { VoiceControl, VoiceError, appendSpoken } from '@/components/voice/Voice
 import { useVoiceTyping } from '@/lib/voice/useVoiceTyping';
 import { shownAddress } from '@/lib/apps/publish';
 import { guideFor } from '@/lib/apps/guide';
+import { useShellCrumbs } from '@/components/shell/crumbs';
 import { Bunny } from './Bunny';
 import { usePublishHost } from '@/lib/apps/usePublishHost';
 import { Banner, Icon } from '@/ui';
@@ -31,6 +32,10 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
   const router = useRouter();
   const host = usePublishHost();
   const [kind, setKind] = useState<AppKind>(initialKind);
+  const pathname = usePathname();
+  // "What's next?" lives in the top bar, like on the other steps.
+  const actions = useMemo(() => <Bunny guide={guideFor('describe', kind)} />, [kind]);
+  useShellCrumbs({ path: pathname, items: [{ label: 'Websites & apps' }], actions });
   const info = KINDS[kind];
   const shown = apps.filter((a) => kindOf(a.kind) === kind);
   const pick = (value: string) => {
@@ -63,9 +68,6 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
 
   return (
     <div className="jk-home">
-      <div className="jk-home-bunny">
-        <Bunny guide={guideFor('describe', kind)} />
-      </div>
       <h1>What do you want to make?</h1>
       <p className="jk-home-sub">
         Describe it in your own words. Jack builds it and shows you the result. No coding.

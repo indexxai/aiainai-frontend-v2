@@ -5,7 +5,7 @@ import { api } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { buildApp, type AppData } from '@/lib/apps/build';
 import { KINDS, kindOf } from '@/lib/apps/kinds';
-import { buildPreview, languageOf, sortPaths } from '@/lib/apps/preview';
+import { buildPreview, languageOf, resolvePage, sortPaths } from '@/lib/apps/preview';
 import { guideFor, type Stage } from '@/lib/apps/guide';
 import { planApp, recallIdea, rememberIdea, saveBrief, type Brief } from '@/lib/apps/plan';
 import { Bunny } from './Bunny';
@@ -71,10 +71,38 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
   useEffect(() => () => abort.current?.abort(), []);
 
   const paths = useMemo(() => sortPaths(Object.keys(files)), [files]);
-  const html = useMemo(
-    () => buildPreview(Object.entries(done).map(([path, content]) => ({ path, content }))),
-    [done],
-  );
+  const [page, setPage] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState('');
+  const doneFiles = useMemo(() => Object.entries(done).map(([path, content]) => ({ path, content })), [done]);
+  const html = useMemo(() => buildPreview(doneFiles, page ?? undefined), [doneFiles, page]);
+  const shownPage = page && page in done ? page : 'index.html';
+
+  /** Links clicked inside the preview: other pages open here, outside links in a new tab. */
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const m = e.data as { jack?: number; type?: string; href?: string } | null;
+      if (!m || m.jack !== 1 || typeof m.href !== 'string') return;
+      if (m.type === 'open') {
+        if (/^(https?:)?\/\//i.test(m.href)) window.open(m.href, '_blank', 'noopener,noreferrer');
+      } else if (m.type === 'nav') {
+        const to = resolvePage(doneFiles, shownPage, m.href);
+        if (to) {
+          setPage(to === 'index.html' ? null : to);
+          setLinkNote('');
+        } else setLinkNote(`That link goes to “${m.href}”, which Jack hasn't made yet. Ask Jack to add it.`);
+      } else if (m.type === 'missing') {
+        setLinkNote('That menu link points to a section that does not exist yet. Ask Jack to add it.');
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [doneFiles, shownPage]);
+
+  useEffect(() => {
+    if (!linkNote) return;
+    const t = setTimeout(() => setLinkNote(''), 7000);
+    return () => clearTimeout(t);
+  }, [linkNote]);
   const hasBackend = paths.some((p) => p.startsWith('backend/'));
   const shown = draft ?? files[selected] ?? '';
   const dirty = draft !== null && draft !== (done[selected] ?? '');
@@ -233,6 +261,25 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
 
   /** The running result: a phone frame for apps, a resizable page for websites. */
   const screen = (big = false) =>
+    html ? (
+      <>
+        {(page || linkNote) && (
+          <div className="apw-linkbar" role="status">
+            {page && (
+              <button type="button" onClick={() => setPage(null)}>
+                <Icon name="arrow-left" size={14} /> Back to the home page
+              </button>
+            )}
+            {linkNote && <span>{linkNote}</span>}
+          </div>
+        )}
+        {inner(big)}
+      </>
+    ) : (
+      inner(big)
+    );
+
+  const inner = (big: boolean) =>
     html ? (
       kind === 'mobile' ? (
         <div className="apw-stage">

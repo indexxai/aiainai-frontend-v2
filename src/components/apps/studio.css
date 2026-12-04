@@ -679,3 +679,217 @@
 .jk-device {
   flex: none;
 }
+
+/* ── Put it online ────────────────────────────────────── */
+.jk-pub {
+  display: flex;
+  flex-direction: column;
+}
+.jk-pub-body {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 24px;
+  padding: 32px 24px 56px;
+}
+.jk-pub-steps {
+  margin: 0;
+}
+.jk-pub-card {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 14px;
+  padding: 36px 32px 28px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  text-align: center;
+}
+.jk-pub-card h1 {
+  margin: 4px 0 0;
+  font: 600 28px/34px var(--font-sans);
+  letter-spacing: -0.4px;
+  color: var(--ink);
+}
+.jk-pub-sub,
+.jk-pub-meta {
+  margin: 0;
+  color: var(--ink-muted);
+  font: 400 15px/22px var(--font-sans);
+}
+.jk-pub-meta {
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+.jk-pub-dot {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+}
+.jk-pub-dot[data-state='live'] {
+  background: #1f9d55;
+  color: #fff;
+}
+.jk-pub-url,
+.jk-pub-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 500 16px/22px var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.jk-pub-url span {
+  user-select: all;
+}
+.jk-pub-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  font: 600 13px/18px var(--font-sans);
+  color: var(--ink-muted);
+}
+.jk-pub-field small {
+  color: #e5484d;
+  font-weight: 400;
+}
+.jk-pub-input {
+  flex-wrap: nowrap;
+}
+.jk-pub-input[data-bad='true'] {
+  border-color: #e5484d;
+}
+.jk-pub-prefix {
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.jk-pub-input input {
+  flex: 1;
+  min-width: 80px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+.jk-pub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.jk-pub-behind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  text-align: left;
+}
+.jk-pub-behind p {
+  margin: 0;
+  color: var(--ink-muted);
+  font: 400 14px/20px var(--font-sans);
+}
+.jk-pub-behind b {
+  color: var(--ink);
+}
+.jk-pub-work {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  color: var(--ink-faint);
+  font: 500 15px/22px var(--font-sans);
+}
+.jk-pub-work li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jk-pub-work [data-done='true'],
+.jk-pub-work [data-now='true'] {
+  color: var(--ink);
+}
+.jk-link {
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: 500 14px/20px var(--font-sans);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.jk-live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(31, 157, 85, 0.16);
+  color: #1f9d55;
+  font: 600 13px/18px var(--font-sans);
+  text-decoration: none;
+}
+.jk-live-chip::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.jk-pub-pending {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+}
+
+.jk-step-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.jk-step-btn:hover {
+  text-decoration: underline;
+}
+
+.jk-pub-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.jk-pub-input,
+.jk-pub-url {
+  box-sizing: border-box;
+}

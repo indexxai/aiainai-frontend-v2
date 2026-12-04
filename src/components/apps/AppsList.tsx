@@ -8,6 +8,8 @@ import { KIND_LIST, KINDS, kindOf, type AppKind } from '@/lib/apps/kinds';
 import { planApp, nameFromIdea, rememberIdea } from '@/lib/apps/plan';
 import { VoiceControl, VoiceError, appendSpoken } from '@/components/voice/Voice';
 import { useVoiceTyping } from '@/lib/voice/useVoiceTyping';
+import { shownAddress } from '@/lib/apps/publish';
+import { usePublishHost } from '@/lib/apps/usePublishHost';
 import { Banner, Icon } from '@/ui';
 import './apps.css';
 import './studio.css';
@@ -25,6 +27,7 @@ const STATUS: Record<string, string> = {
 /** Websites and mobile apps Jack has built in this space, one tab for each. */
 export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]; initialKind?: AppKind }) {
   const router = useRouter();
+  const host = usePublishHost();
   const [kind, setKind] = useState<AppKind>(initialKind);
   const info = KINDS[kind];
   const shown = apps.filter((a) => kindOf(a.kind) === kind);
@@ -140,9 +143,13 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
                   </span>
                   <span>
                     <b>{a.name}</b>
-                    <small>Edited {ago(a.updatedAt)}</small>
+                    <small>
+                      {a.live?.online ? `${shownAddress(a.live.path, host)} · ` : ''}Edited {ago(a.updatedAt)}
+                    </small>
                   </span>
-                  <span data-on={a.status === 'ready'}>{STATUS[a.status] ?? a.status}</span>
+                  <span data-on={a.status === 'ready' || !!a.live?.online}>
+                    {a.live?.online ? 'Live' : (STATUS[a.status] ?? a.status)}
+                  </span>
                 </Link>
               </li>
             ))}

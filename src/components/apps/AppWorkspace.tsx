@@ -11,6 +11,9 @@ import { guideFor, type Stage } from '@/lib/apps/guide';
 import { planApp, recallIdea, rememberIdea, saveBrief, type Brief } from '@/lib/apps/plan';
 import { Bunny } from './Bunny';
 import { PlanReview } from './PlanReview';
+import { PublishPanel } from './PublishPanel';
+import { visitUrl } from '@/lib/apps/publish';
+import { usePublishHost } from '@/lib/apps/usePublishHost';
 import { VoiceField } from '@/components/voice/Voice';
 import { Banner, Button, Icon, type IconName } from '@/ui';
 import './apps.css';
@@ -48,6 +51,8 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
   const [planning, setPlanning] = useState(false);
   const [changes, setChanges] = useState<string[]>([]);
   const [full, setFull] = useState(false);
+  const [pub, setPub] = useState(false);
+  const host = usePublishHost();
   const [device, setDevice] = useState<Device>('desktop');
   const [reload, setReload] = useState(0);
   const abort = useRef<AbortController | null>(null);
@@ -65,10 +70,10 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
 
   useEffect(() => {
     if (!full) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !pub && setFull(false);
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
-  }, [full]);
+  }, [full, pub]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -378,8 +383,23 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
               <Icon name="download" size={16} />
               Download .zip
             </a>
-            <button type="button" className="jk-pill jk-pill-main" onClick={() => setFull(true)}>
-              {kind === 'mobile' ? 'See it full screen' : 'See it full screen'}
+            {app.live?.online && (
+              <a
+                className="jk-live-chip"
+                href={visitUrl(app.live.path, host)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open your live site"
+              >
+                Live
+              </a>
+            )}
+            <button type="button" className="jk-pill" onClick={() => setFull(true)}>
+              See it full screen
+              <Icon name="arrow-right" size={18} />
+            </button>
+            <button type="button" className="jk-pill jk-pill-main" onClick={() => setPub(true)}>
+              {app.live?.online ? (app.live.behind ? 'Update it online' : 'Your link') : 'Put it online'}
               <Icon name="arrow-right" size={18} />
             </button>
           </>
@@ -566,9 +586,22 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
           <div className="jk-stagebar">
             <ol className="jk-steps" aria-label="Where you are">
               {STEPS.map((t, i) => (
-                <li key={t} data-done={i < stepNow - 1} data-now={i === stepNow - 1}>
-                  {i < stepNow - 1 ? '✓ ' : i === stepNow - 1 ? `${i + 1} ` : `${i + 1} `}
-                  {t}
+                <li
+                  key={t}
+                  data-done={i < stepNow - 1 || (i === 3 && !!app.live?.online)}
+                  data-now={i === stepNow - 1}
+                >
+                  {i === 3 && !building ? (
+                    <button type="button" className="jk-step-btn" onClick={() => setPub(true)}>
+                      {app.live?.online ? '✓ ' : '4 '}
+                      {t}
+                    </button>
+                  ) : (
+                    <>
+                      {i < stepNow - 1 ? '✓ ' : `${i + 1} `}
+                      {t}
+                    </>
+                  )}
                 </li>
               ))}
             </ol>
@@ -651,12 +684,17 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
                 <Icon name="download" size={16} />
                 Download .zip
               </a>
+              <button type="button" className="jk-pill jk-pill-main" onClick={() => setPub(true)}>
+                {app.live?.online ? 'Your link' : 'Put it online'}
+                <Icon name="arrow-right" size={18} />
+              </button>
             </span>
           </div>
           {kind === 'website' && <div className="apf-devrow">{deviceButtons}</div>}
           <div className="apf-body">{screen(true)}</div>
         </div>
       )}
+      {pub && <PublishPanel app={app} noun={noun} onApp={(a) => setApp(a)} onClose={() => setPub(false)} />}
     </div>
   );
 }

@@ -7,7 +7,14 @@ const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   async rewrites() {
-    return [{ source: '/api/:path*', destination: `${backend}/api/:path*` }];
+    return {
+      afterFiles: [{ source: '/api/:path*', destination: `${backend}/api/:path*` }],
+      // Sites people put online live at /<handle>/<project>. Real pages and routes win; anything
+      // else with that shape is looked up as a published site.
+      fallback: [
+        { source: '/:handle/:slug/:rest*', destination: `${backend}/api/sites/:handle/:slug/:rest*` },
+      ],
+    };
   },
 };
 

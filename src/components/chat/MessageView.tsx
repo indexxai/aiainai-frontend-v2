@@ -184,6 +184,11 @@ export function AnswerMessage({
               onClick={() => actions.onRegenerate()}
             />
           )}
+          {actions.latest && (
+            <button type="button" className="as-iconbtn sm ch-yays" aria-label="YaysApp" title="YaysApp">
+              <span className="ch-yays-ic" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
 

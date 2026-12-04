@@ -1218,6 +1218,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jack works out the requirements first, in plain words
+         * @description Turns the idea into a plan anyone can read (what it is, who it is for, pages, features, look and colours, choices made for them). Saved on the app; the next build follows it. Send again with changes to refine it.
+         */
+        post: operations["AppsController_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{id}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the plan after the person changed it */
+        put: operations["AppsController_saveBrief"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps/{id}/build": {
         parameters: {
             query?: never;
@@ -1233,6 +1270,44 @@ export interface paths {
          */
         post: operations["AppsController_build"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{id}/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The address this app would be put online at (nothing is claimed) */
+        get: operations["AppsController_address"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the app online at /<your-handle>/<project>
+         * @description The first time this picks the address (from your name and the app’s name, or the `slug` you send) and keeps it for good. Calling it again puts the latest version online at the same address.
+         */
+        post: operations["AppsController_publish"];
+        /** Take the app offline (the address stays yours) */
+        delete: operations["AppsController_unpublish"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2460,6 +2535,24 @@ export interface components {
             credits: number;
             paidUntil: string | null;
         };
+        LiveDto: {
+            /**
+             * @description Add the website’s address in front
+             * @example /ayesha-khan/sunrise-bakery
+             */
+            path: string;
+            /** @example ayesha-khan */
+            handle: string;
+            /** @example sunrise-bakery */
+            slug: string;
+            /** @description False while it is taken offline; the address is kept for later */
+            online: boolean;
+            /** @description How many times it has been put online (1 the first time) */
+            version: number;
+            publishedAt: string | null;
+            /** @description True when the app has changes that visitors can’t see yet */
+            behind: boolean;
+        };
         AppSummaryDto: {
             id: string;
             name: string;
@@ -2470,6 +2563,7 @@ export interface components {
             fileCount: number;
             credits: number;
             updatedAt: string;
+            live: components["schemas"]["LiveDto"] | null;
         };
         CreateAppDto: {
             name: string;
@@ -2492,6 +2586,32 @@ export interface components {
             removed: string[];
             at: string;
         };
+        BriefPageDto: {
+            name: string;
+            what: string;
+        };
+        BriefColorDto: {
+            name: string;
+            /** @example #1a73e8 */
+            hex: string;
+        };
+        BriefLookDto: {
+            mood: string;
+            colors: components["schemas"]["BriefColorDto"][];
+            style: string;
+        };
+        BriefDto: {
+            name: string;
+            summary: string;
+            audience: string;
+            goal: string;
+            pages: components["schemas"]["BriefPageDto"][];
+            features: string[];
+            look: components["schemas"]["BriefLookDto"];
+            content: string[];
+            assumptions: string[];
+            questions: string[];
+        };
         AppDto: {
             id: string;
             name: string;
@@ -2502,20 +2622,49 @@ export interface components {
             fileCount: number;
             credits: number;
             updatedAt: string;
+            live: components["schemas"]["LiveDto"] | null;
             files: components["schemas"]["AppFileDto"][];
             steps: components["schemas"]["AppStepDto"][];
             error: string | null;
+            brief: components["schemas"]["BriefDto"] | null;
         };
         SaveAppFileDto: {
             /** @example app.js */
             path: string;
             content: string;
         };
+        PlanAppDto: {
+            /** @description The idea, in the person’s own words */
+            request: string;
+            /** @description A model key or "auto" */
+            model?: string;
+        };
+        PlanResultDto: {
+            brief: components["schemas"]["BriefDto"];
+            name: string;
+            /** @description Credits this plan cost */
+            credits: number;
+        };
         BuildAppDto: {
             /** @description What to build, or what to change */
             request: string;
             /** @description A model key or "auto" */
             model?: string;
+        };
+        AddressDto: {
+            /** @example ayesha-khan */
+            handle: string;
+            /** @example sunrise-bakery */
+            slug: string;
+            /** @description True when the app already has this address (it is online or was before) */
+            fixed: boolean;
+        };
+        PublishAppDto: {
+            /**
+             * @description The project part of the address (first time only). Letters, numbers and hyphens.
+             * @example sunrise-bakery
+             */
+            slug?: string;
         };
         StopAppResultDto: {
             stopped: boolean;
@@ -5500,6 +5649,88 @@ export interface operations {
             };
         };
     };
+    AppsController_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanAppDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResultDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_saveBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BriefDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     AppsController_build: {
         parameters: {
             query?: never;
@@ -5536,6 +5767,113 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublishAppDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_unpublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };

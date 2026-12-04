@@ -5,13 +5,19 @@ import { useState } from 'react';
 import { api, type Schemas } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { KIND_LIST, KINDS, kindOf, type AppKind } from '@/lib/apps/kinds';
-import { Button, Dialog, Field, Icon, Tabs } from '@/ui';
+import { planApp, nameFromIdea, rememberIdea } from '@/lib/apps/plan';
+import { VoiceControl, VoiceError, appendSpoken } from '@/components/voice/Voice';
+import { useVoiceTyping } from '@/lib/voice/useVoiceTyping';
+import { shownAddress } from '@/lib/apps/publish';
+import { usePublishHost } from '@/lib/apps/usePublishHost';
+import { Banner, Icon } from '@/ui';
 import './apps.css';
+import './studio.css';
 
 type AppSummary = Schemas['AppSummaryDto'];
 
 const STATUS: Record<string, string> = {
-  idle: 'Empty',
+  idle: 'Draft',
   building: 'Building…',
   ready: 'Ready',
   stopped: 'Stopped',
@@ -21,6 +27,7 @@ const STATUS: Record<string, string> = {
 /** Websites and mobile apps Jack has built in this space, one tab for each. */
 export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]; initialKind?: AppKind }) {
   const router = useRouter();
+  const host = usePublishHost();
   const [kind, setKind] = useState<AppKind>(initialKind);
   const info = KINDS[kind];
   const shown = apps.filter((a) => kindOf(a.kind) === kind);
@@ -29,107 +36,150 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
     setKind(next);
     window.history.replaceState(null, '', next === 'mobile' ? '/apps?tab=mobile' : '/apps');
   };
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
+  const [idea, setIdea] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const voice = useVoiceTyping((said) => setIdea((cur) => appendSpoken(cur, said, 4000)));
 
-  const close = () => {
-    setOpen(false);
-    setName('');
+  /** One sentence is enough: make the project, let Jack plan it in plain words, then open it. */
+  const begin = async () => {
+    const text = idea.trim();
+    if (!text || busy) return;
     setError('');
-  };
-  const create = async () => {
-    if (!name.trim()) return setError(`Give the ${info.noun} a name.`);
     setBusy(true);
-    const { data, error: err } = await api.POST('/api/apps', { body: { name: name.trim(), kind } });
-    setBusy(false);
-    if (!data) return setError(toApiError(err).message);
-    close();
+    const { data, error: err } = await api.POST('/api/apps', { body: { name: nameFromIdea(text), kind } });
+    if (!data) {
+      setBusy(false);
+      return setError(toApiError(err).message);
+    }
+    rememberIdea(data.id, text);
+    await planApp(data.id, text);
+    // If the plan fails (for example no credits left), the project still opens with the idea filled in.
     router.push(`/apps/${data.id}`);
     router.refresh();
   };
 
   return (
-    <div className="apl">
-      <div className="apl-head">
-        <div>
-          <h1 className="title-lg">{info.title}</h1>
-          <p className="apl-sub">{info.sub}</p>
-        </div>
-        <Button variant="primary" icon="plus" onClick={() => setOpen(true)}>
-          {kind === 'mobile' ? 'New mobile app' : 'New website'}
-        </Button>
-      </div>
-      <Tabs
-        label="What to build"
-        items={KIND_LIST.map((k) => ({ value: k.kind, label: k.title, icon: k.icon }))}
-        value={kind}
-        onChange={pick}
-      />
-      {shown.length === 0 ? (
-        <div className="apl-empty">
-          <Icon name={info.icon} size={28} />
-          <b>{info.emptyTitle}</b>
-          <span>{info.emptyHint}</span>
-          <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-            {kind === 'mobile' ? 'Build your first mobile app' : 'Build your first website'}
-          </Button>
-        </div>
-      ) : (
-        <ul className="apl-grid">
-          {shown.map((a) => (
-            <li key={a.id}>
-              <Link href={`/apps/${a.id}`} className="apl-card">
-                <span className="apl-name">
-                  <Icon name={info.icon} size={18} />
-                  {a.name}
-                </span>
-                <span className="apl-meta">
-                  {STATUS[a.status] ?? a.status} · {a.fileCount} {a.fileCount === 1 ? 'file' : 'files'}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Dialog
-        open={open}
-        title={info.dialogTitle}
-        description="Give it a name, then tell Jack what to build."
-        width={480}
-        onClose={close}
-        footer={
-          <>
-            <Button variant="ghost" onClick={close}>
-              Cancel
-            </Button>
-            <Button variant="primary" icon={info.icon} loading={busy} onClick={() => void create()}>
-              {kind === 'mobile' ? 'Create mobile app' : 'Create website'}
-            </Button>
-          </>
-        }
+    <div className="jk-home">
+      <h1>What do you want to make?</h1>
+      <p className="jk-home-sub">
+        Describe it in your own words. Jack builds it and shows you the result. No coding.
+      </p>
+
+      <form
+        className="jk-box"
+        data-busy={busy}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void begin();
+        }}
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void create();
+        <textarea
+          id="apl-idea"
+          aria-label="Describe what you want to make"
+          rows={3}
+          maxLength={4000}
+          autoFocus
+          disabled={busy}
+          placeholder={
+            busy
+              ? 'Jack is working out what you need…'
+              : kind === 'mobile'
+                ? 'A habit tracker with a weekly view and an evening reminder'
+                : 'A website for my bakery with a menu, opening hours and an order form'
+          }
+          value={idea}
+          onChange={(e) => setIdea(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void begin();
+            }
           }}
-        >
-          <Field
-            label="Name"
-            placeholder={info.namePlaceholder}
-            value={name}
-            maxLength={120}
-            error={error || undefined}
-            autoFocus
-            onChange={(e) => {
-              setName(e.target.value);
-              setError('');
-            }}
-          />
-        </form>
-      </Dialog>
+        />
+        {error && <Banner tone="danger">{error}</Banner>}
+        <VoiceError voice={voice} />
+        <div className="jk-box-row">
+          <span className="jk-seg" role="group" aria-label="What to make">
+            {KIND_LIST.map((k) => (
+              <button key={k.kind} type="button" aria-pressed={kind === k.kind} onClick={() => pick(k.kind)}>
+                <Icon name={k.icon} size={16} />
+                {k.kind === 'mobile' ? 'Mobile app' : 'Website'}
+              </button>
+            ))}
+          </span>
+          <span className="jk-box-go">
+            <VoiceControl voice={voice} label="Say it instead of typing" />
+            <button type="submit" className="jk-pill jk-pill-main" disabled={busy || !idea.trim()}>
+              {busy ? 'Working…' : 'Build it'}
+              <Icon name="arrow-right" size={18} />
+            </button>
+          </span>
+        </div>
+      </form>
+
+      <div className="jk-try">
+        <span>Try:</span>
+        {TRY[kind].map(([label, text]) => (
+          <button key={label} type="button" onClick={() => setIdea(text)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <section className="jk-list" aria-label={kind === 'mobile' ? 'Your mobile apps' : 'Your websites'}>
+        <h2>{kind === 'mobile' ? 'Your mobile apps' : 'Your websites'}</h2>
+        {shown.length === 0 ? (
+          <p className="jk-empty">
+            {info.emptyTitle}. {info.emptyHint}
+          </p>
+        ) : (
+          <ul>
+            {shown.map((a) => (
+              <li key={a.id}>
+                <Link href={`/apps/${a.id}`} className="jk-item">
+                  <span className="jk-thumb">
+                    <Icon name={info.icon} size={20} />
+                  </span>
+                  <span>
+                    <b>{a.name}</b>
+                    <small>
+                      {a.live?.online ? `${shownAddress(a.live.path, host)} · ` : ''}Edited {ago(a.updatedAt)}
+                    </small>
+                  </span>
+                  <span data-on={a.status === 'ready' || !!a.live?.online}>
+                    {a.live?.online ? 'Live' : (STATUS[a.status] ?? a.status)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
+}
+
+const TRY: Record<AppKind, [string, string][]> = {
+  website: [
+    ['Bakery website', 'A website for my bakery with a menu, opening hours and an order form'],
+    ['Photographer portfolio', 'A portfolio website for a photographer with a gallery and a contact form'],
+    ['Booking page', 'A booking page for my salon where people can pick a day and time'],
+  ],
+  mobile: [
+    ['Habit tracker', 'A habit tracker with a weekly view and an evening reminder'],
+    ['Recipe app', 'A recipe app where I can save my favourite meals and make a shopping list'],
+    ['Expense tracker', 'An app to track what I spend each day and see it by week'],
+  ],
+};
+
+/** "2 hours ago", "yesterday", "3 days ago". */
+function ago(iso: string): string {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? 'yesterday' : `${days} days ago`;
 }

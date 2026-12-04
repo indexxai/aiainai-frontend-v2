@@ -1,14 +1,30 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { buildApp, type AppData } from '@/lib/apps/build';
 import { KINDS, kindOf } from '@/lib/apps/kinds';
-import { buildPreview, languageOf, sortPaths } from '@/lib/apps/preview';
+import { buildPreview, languageOf, resolvePage, sortPaths } from '@/lib/apps/preview';
+import { guideFor, type Stage } from '@/lib/apps/guide';
+import { planApp, recallIdea, rememberIdea, saveBrief, type Brief } from '@/lib/apps/plan';
+import { Bunny } from './Bunny';
+import { PlanReview } from './PlanReview';
+import { PublishPanel } from './PublishPanel';
+import { visitUrl } from '@/lib/apps/publish';
+import { usePublishHost } from '@/lib/apps/usePublishHost';
 import { VoiceField } from '@/components/voice/Voice';
-import { Banner, Button, Icon } from '@/ui';
+import { Banner, Button, Icon, type IconName } from '@/ui';
 import './apps.css';
+import './studio.css';
+
+type Device = 'desktop' | 'tablet' | 'phone';
+const DEVICES: { id: Device; icon: IconName; label: string }[] = [
+  { id: 'desktop', icon: 'monitor', label: 'Computer' },
+  { id: 'tablet', icon: 'tablet', label: 'Tablet' },
+  { id: 'phone', icon: 'smartphone', label: 'Phone' },
+];
 
 type LiveStep = { request: string; note: string; changed: string[]; removed: string[]; running: boolean };
 
@@ -25,22 +41,75 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
   const [selected, setSelected] = useState(initial.files[0]?.path ?? '');
   const [writing, setWriting] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
-  const [request, setRequest] = useState('');
+  // The idea typed on the home page is still there if the plan could not be made (e.g. no credits).
+  const [request, setRequest] = useState(() => (initial.files.length ? '' : recallIdea(initial.id)));
   const [live, setLive] = useState<LiveStep | null>(null);
   const [error, setError] = useState('');
   const [reply, setReply] = useState('');
-  const [tab, setTab] = useState<'code' | 'preview'>('code');
+  const [tab, setTab] = useState<'code' | 'preview'>(initial.files.length ? 'preview' : 'code');
+  const [brief, setBrief] = useState<Brief | null>(initial.brief ?? null);
+  const [planning, setPlanning] = useState(false);
+  const [changes, setChanges] = useState<string[]>([]);
+  const [full, setFull] = useState(false);
+  const [pub, setPub] = useState(false);
+  const host = usePublishHost();
+  const [device, setDevice] = useState<Device>('desktop');
   const [reload, setReload] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const building = live?.running ?? false;
+  const stage: Stage = building
+    ? 'building'
+    : full
+      ? 'full'
+      : Object.keys(files).length
+        ? 'ready'
+        : brief
+          ? 'plan'
+          : 'describe';
+  const guide = guideFor(stage, kind);
+
+  useEffect(() => {
+    if (!full) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !pub && setFull(false);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [full, pub]);
 
   useEffect(() => () => abort.current?.abort(), []);
 
   const paths = useMemo(() => sortPaths(Object.keys(files)), [files]);
-  const html = useMemo(
-    () => buildPreview(Object.entries(done).map(([path, content]) => ({ path, content }))),
-    [done],
-  );
+  const [page, setPage] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState('');
+  const doneFiles = useMemo(() => Object.entries(done).map(([path, content]) => ({ path, content })), [done]);
+  const html = useMemo(() => buildPreview(doneFiles, page ?? undefined), [doneFiles, page]);
+  const shownPage = page && page in done ? page : 'index.html';
+
+  /** Links clicked inside the preview: other pages open here, outside links in a new tab. */
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const m = e.data as { jack?: number; type?: string; href?: string } | null;
+      if (!m || m.jack !== 1 || typeof m.href !== 'string') return;
+      if (m.type === 'open') {
+        if (/^(https?:)?\/\//i.test(m.href)) window.open(m.href, '_blank', 'noopener,noreferrer');
+      } else if (m.type === 'nav') {
+        const to = resolvePage(doneFiles, shownPage, m.href);
+        if (to) {
+          setPage(to === 'index.html' ? null : to);
+          setLinkNote('');
+        } else setLinkNote(`That link goes to “${m.href}”, which Jack hasn't made yet. Ask Jack to add it.`);
+      } else if (m.type === 'missing') {
+        setLinkNote('That menu link points to a section that does not exist yet. Ask Jack to add it.');
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [doneFiles, shownPage]);
+
+  useEffect(() => {
+    if (!linkNote) return;
+    const t = setTimeout(() => setLinkNote(''), 7000);
+    return () => clearTimeout(t);
+  }, [linkNote]);
   const hasBackend = paths.some((p) => p.startsWith('backend/'));
   const shown = draft ?? files[selected] ?? '';
   const dirty = draft !== null && draft !== (done[selected] ?? '');
@@ -51,8 +120,8 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     setTab('code');
   };
 
-  const start = async () => {
-    const text = request.trim();
+  const start = async (given?: string) => {
+    const text = (given ?? request).trim();
     if (!text || building) return;
     setError('');
     setReply('');
@@ -113,6 +182,47 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     }
   };
 
+  /** Step 1: Jack works out the requirements in plain words. Returns whether a plan came back. */
+  const makePlan = async (text: string, remember = true): Promise<boolean> => {
+    const idea = text.trim();
+    if (!idea || planning) return false;
+    setError('');
+    setPlanning(true);
+    if (remember) rememberIdea(app.id, idea);
+    const out = await planApp(app.id, idea);
+    setPlanning(false);
+    if (!out.ok) {
+      setError(out.error.message);
+      return false;
+    }
+    setBrief(out.brief);
+    setApp((a) => ({ ...a, name: out.name }));
+    setRequest('');
+    return true;
+  };
+
+  /** The person asked for something different: Jack updates the plan (their first idea stays the base). */
+  const revise = async (change: string): Promise<boolean> => {
+    // Jack's update starts from the saved plan, so name, colour and page edits made here are saved first.
+    if (brief) await saveBrief(app.id, brief);
+    const idea = recallIdea(app.id) || brief?.summary || '';
+    const all = [...changes, change];
+    const request = `${idea.slice(0, 1800)}\n\nChange wanted: ${all.join('; ')}`.slice(0, 3900);
+    const ok = await makePlan(request, false);
+    if (ok) setChanges(all);
+    return ok;
+  };
+
+  /** Step 2: build from the approved plan (their colour and name edits are saved first). */
+  const buildFromPlan = async () => {
+    if (!brief) return;
+    const saved = await saveBrief(app.id, brief);
+    if (!saved.ok) return setError(saved.error.message);
+    setApp(saved.app);
+    setTab('preview');
+    void start(recallIdea(app.id) || brief.summary);
+  };
+
   const refresh = async () => {
     const { data } = await api.GET('/api/apps/{id}', { params: { path: { id: app.id } } });
     if (!data) return;
@@ -156,227 +266,435 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
   };
 
   const steps: LiveStep[] = [...app.steps.map((s) => ({ ...s, running: false })), ...(live ? [live] : [])];
+  const hasFiles = paths.length > 0;
 
-  return (
-    <div className="apw">
-      <div className="apw-head">
-        <div className="apw-title">
-          <Link className="apw-back" href={kind === 'mobile' ? '/apps?tab=mobile' : '/apps'}>
-            <Icon name="arrow-left" size={14} />
-            {info.title}
-          </Link>
-          <h1 className="title-md">{app.name}</h1>
-          <span className="apw-meta">
-            {paths.length} {paths.length === 1 ? 'file' : 'files'} · {app.credits} credits used
-          </span>
+  /** The running result: a phone frame for apps, a resizable page for websites. */
+  const screen = (big = false) =>
+    html ? (
+      <>
+        {(page || linkNote) && (
+          <div className="apw-linkbar" role="status">
+            {page && (
+              <button type="button" onClick={() => setPage(null)}>
+                <Icon name="arrow-left" size={14} /> Back to the home page
+              </button>
+            )}
+            {linkNote && <span>{linkNote}</span>}
+          </div>
+        )}
+        {inner(big)}
+      </>
+    ) : (
+      inner(big)
+    );
+
+  const inner = (big: boolean) =>
+    html ? (
+      kind === 'mobile' ? (
+        <div className="apw-stage">
+          <div className="apw-phone">
+            <iframe
+              key={reload}
+              className="apw-phone-screen"
+              title={`${app.name} preview`}
+              sandbox="allow-scripts allow-forms allow-modals"
+              srcDoc={html}
+            />
+          </div>
         </div>
-        <div className="apw-actions">
-          {paths.length === 0 || building ? (
-            <Button variant="secondary" icon="download" disabled>
-              Download .zip
-            </Button>
-          ) : (
-            // A plain link: the browser downloads the file, no navigation inside the app.
-            <a className="apw-dl" href={`/api/apps/${app.id}/zip`} download>
+      ) : (
+        <div className="apw-devwrap" data-big={big}>
+          <iframe
+            key={reload}
+            className="apw-frame apw-dev"
+            data-device={device}
+            title={`${app.name} preview`}
+            sandbox="allow-scripts allow-forms allow-modals"
+            srcDoc={html}
+          />
+        </div>
+      )
+    ) : (
+      <div className="apw-blank">
+        <Icon
+          name={building ? 'loader-circle' : 'eye'}
+          size={24}
+          className={building ? 'as-spin' : undefined}
+        />
+        <span>
+          {building
+            ? `Jack is building your ${info.noun}. It appears here as soon as the first page is ready.`
+            : `Your ${info.noun} appears here as soon as Jack has written its first page.`}
+        </span>
+      </div>
+    );
+
+  const deviceButtons = kind === 'website' && (
+    <span className="jk-device" role="group" aria-label="Screen size">
+      {(full ? DEVICES : DEVICES.filter((d) => d.id !== 'tablet')).map((d) => (
+        <button key={d.id} type="button" aria-pressed={device === d.id} onClick={() => setDevice(d.id)}>
+          {d.label}
+        </button>
+      ))}
+    </span>
+  );
+
+  const router = useRouter();
+  const startOver = async () => {
+    await api.DELETE('/api/apps/{id}', { params: { path: { id: app.id } } });
+    router.push(kind === 'mobile' ? '/apps?tab=mobile' : '/apps');
+    router.refresh();
+  };
+
+  const idea = recallIdea(app.id);
+  const noun = info.noun;
+  const suggestions =
+    kind === 'mobile'
+      ? ['Make the buttons bigger', 'Use a different colour', 'Add a new screen']
+      : ['Make the heading bigger', 'Use a green look', 'Add a contact section'];
+
+  /** What Jack tells the person after the first build, from the plan they approved. */
+  const firstDone = brief
+    ? [
+        `Planned the ${kind === 'mobile' ? 'screens' : 'pages'}`,
+        `Chose the look: ${brief.look.mood}`,
+        'Wrote the words and example text',
+        ...(brief.features[0] ? [`Added: ${brief.features[0].toLowerCase()}`] : []),
+      ]
+    : [];
+
+  const top = (
+    <header className="jk-top">
+      <div className="jk-crumbs">
+        <Link href={kind === 'mobile' ? '/apps?tab=mobile' : '/apps'}>Websites &amp; apps</Link>
+        <span aria-hidden="true">/</span>
+        <b>{app.name}</b>
+        {hasFiles && !building && (
+          <span className="jk-saved">
+            <Icon name="check" size={14} /> Saved
+          </span>
+        )}
+      </div>
+      <div className="jk-top-actions">
+        <Bunny guide={guide} />
+        {hasFiles && !building && (
+          <>
+            <a className="jk-pill" href={`/api/apps/${app.id}/zip`} download>
               <Icon name="download" size={16} />
               Download .zip
             </a>
-          )}
-        </div>
+            {app.live?.online && (
+              <a
+                className="jk-live-chip"
+                href={visitUrl(app.live.path, host)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open your live site"
+              >
+                Live
+              </a>
+            )}
+            <button type="button" className="jk-pill" onClick={() => setFull(true)}>
+              See it full screen
+              <Icon name="arrow-right" size={18} />
+            </button>
+            <button type="button" className="jk-pill jk-pill-main" onClick={() => setPub(true)}>
+              {app.live?.online ? (app.live.behind ? 'Update it online' : 'Your link') : 'Put it online'}
+              <Icon name="arrow-right" size={18} />
+            </button>
+          </>
+        )}
       </div>
+    </header>
+  );
 
+  const banners = (
+    <>
       {error && <Banner tone="danger">{error}</Banner>}
       {reply && !error && (
         <Banner tone="neutral" icon="sparkles">{`Jack replied but didn't write any files: ${reply}`}</Banner>
       )}
+    </>
+  );
 
-      <form
-        className="apw-ask"
-        data-empty={paths.length === 0}
-        data-busy={building}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void start();
-        }}
-      >
-        <label className="apw-ask-title" htmlFor="apw-ask-input">
-          <Icon name="sparkles" size={18} />
-          {building
-            ? writing
-              ? `Jack is writing ${writing}…`
-              : 'Jack is working on it…'
-            : paths.length
-              ? 'What should Jack change?'
-              : 'What should Jack build?'}
-        </label>
-        <VoiceField value={request} onChange={setRequest} maxLength={4000} className="apw-ask-voice">
-          <textarea
-            id="apw-ask-input"
-            className="apw-prompt"
-            rows={paths.length ? 2 : 3}
-            maxLength={4000}
-            autoFocus
-            placeholder={
-              paths.length ? 'e.g. add a dark mode toggle, or make the buttons bigger' : info.askPlaceholder
-            }
-            value={request}
-            disabled={building}
-            onChange={(e) => setRequest(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+  /* Before anything is built: the plan, or a simple box to start. */
+  if (!hasFiles && !building) {
+    return (
+      <div className="jk-work jk-work-plain">
+        {top}
+        <div className="jk-plain">
+          {banners}
+          {stage === 'plan' && brief ? (
+            <PlanReview
+              brief={brief}
+              noun={noun}
+              idea={idea}
+              busy={planning}
+              onChange={setBrief}
+              onBuild={() => void buildFromPlan()}
+              onRevise={revise}
+              onStartOver={() => void startOver()}
+            />
+          ) : (
+            <form
+              className="jk-box jk-start-box"
+              onSubmit={(e) => {
                 e.preventDefault();
-                void start();
-              }
-            }}
-          />
-        </VoiceField>
-        <div className="apw-ask-row">
-          {!paths.length && !building ? (
-            <span className="apw-ideas">
-              {info.ideas.map((i) => (
-                <button key={i} type="button" className="apw-idea" onClick={() => setRequest(i)}>
-                  {i}
+                void makePlan(request);
+              }}
+            >
+              <textarea
+                aria-label="Describe what you want to make"
+                rows={3}
+                maxLength={4000}
+                autoFocus
+                disabled={planning}
+                placeholder={info.askPlaceholder}
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+              />
+              <div className="jk-box-row">
+                <span>{planning ? 'Jack is working out what you need…' : ''}</span>
+                <button type="submit" className="jk-pill jk-pill-main" disabled={planning || !request.trim()}>
+                  Plan it
+                  <Icon name="arrow-right" size={18} />
                 </button>
-              ))}
-            </span>
-          ) : (
-            <span className="apw-hint">Enter to send · Shift+Enter for a new line</span>
-          )}
-          {building ? (
-            <Button variant="secondary" icon="square" onClick={() => void stop()}>
-              Stop
-            </Button>
-          ) : (
-            <Button variant="primary" icon="send" type="submit" disabled={!request.trim()}>
-              {paths.length ? 'Change' : 'Build'}
-            </Button>
+              </div>
+            </form>
           )}
         </div>
-      </form>
-
-      <div className="apw-tabs" role="tablist">
-        {(['code', 'preview'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} className="apw-tab" onClick={() => setTab(t)}>
-            {t === 'code' ? 'Code' : 'Preview'}
-          </button>
-        ))}
+        {full && null}
       </div>
+    );
+  }
 
-      <div className="apw-split" data-tab={tab}>
-        <section className="apw-code" aria-label="Code">
-          <ul className="apw-tree">
-            {paths.length === 0 && <li className="apw-none">No files yet. Tell Jack what to build above.</li>}
-            {paths.map((p) => (
-              <li key={p}>
-                <button className="apw-file" aria-current={p === selected} onClick={() => select(p)}>
-                  <Icon name={writing === p ? 'loader-circle' : 'file-text'} size={14} />
-                  <span>{p}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="apw-editor">
-            <div className="apw-editor-bar">
-              <span>{selected ? `${selected} · ${languageOf(selected)}` : 'No file open'}</span>
-              <span className="apw-editor-actions">
-                {dirty && (
-                  <Button size="sm" variant="primary" onClick={() => void save()}>
-                    Save
-                  </Button>
-                )}
-                {selected && !building && (
-                  <Button size="sm" variant="ghost" icon="trash-2" onClick={() => void remove()}>
-                    Delete
-                  </Button>
-                )}
-              </span>
-            </div>
-            <textarea
-              className="apw-text"
-              spellCheck={false}
-              aria-label={selected ? `Code of ${selected}` : 'Code'}
-              value={shown}
-              readOnly={building || !selected}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-          </div>
-        </section>
+  const stepNow = full ? 3 : 2;
+  const STEPS = ['Describe', 'Build', 'Preview', 'Put online'];
 
-        <section className="apw-preview" aria-label="Preview">
-          <div className="apw-editor-bar">
-            <span>
-              Preview
-              {hasBackend && <span className="apw-note"> · front end only; backend/ is in the zip</span>}
-            </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              icon="refresh-cw"
-              disabled={!html}
-              onClick={() => setReload((n) => n + 1)}
-            >
-              Reload
-            </Button>
-          </div>
-          {html ? (
-            kind === 'mobile' ? (
-              <div className="apw-stage">
-                <div className="apw-phone">
-                  <iframe
-                    key={reload}
-                    className="apw-phone-screen"
-                    title={`${app.name} preview`}
-                    sandbox="allow-scripts allow-forms allow-modals"
-                    srcDoc={html}
-                  />
+  return (
+    <div className="jk-work">
+      {top}
+      {banners}
+      <div className="jk-split">
+        <aside className="jk-chat" aria-label="Chat with Jack">
+          <div className="jk-msgs" aria-live="polite">
+            {steps.map((s, i) => (
+              <div key={i} className="jk-turn">
+                <div className="jk-msg-you">{i === 0 && idea ? idea : s.request}</div>
+                <div className="jk-msg">
+                  <span className="jk-avatar" aria-hidden="true">
+                    J
+                  </span>
+                  <div>
+                    {s.running ? (
+                      <p>
+                        <Icon name="loader-circle" size={14} className="as-spin" />{' '}
+                        {writing ? `Writing ${writing}…` : 'Working on it…'}
+                      </p>
+                    ) : i === 0 && brief ? (
+                      <>
+                        <p>I understood: {brief.summary} I built it.</p>
+                        <ul className="jk-done">
+                          {firstDone.map((d) => (
+                            <li key={d}>
+                              <Icon name="check" size={14} />
+                              {d}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p>{s.note || 'Done.'}</p>
+                    )}
+                    {(s.changed.length > 0 || s.removed.length > 0) && (
+                      <div className="jk-files">
+                        {s.changed.map((p) => (
+                          <button key={p} type="button" onClick={() => files[p] !== undefined && select(p)}>
+                            {p}
+                          </button>
+                        ))}
+                        {s.removed.map((p) => (
+                          <span key={p} className="jk-gone">
+                            {p} removed
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-            ) : (
-              <iframe
-                key={reload}
-                className="apw-frame"
-                title={`${app.name} preview`}
-                sandbox="allow-scripts allow-forms allow-modals"
-                srcDoc={html}
+            ))}
+            {!building && hasFiles && (
+              <div className="jk-msg">
+                <span className="jk-avatar" aria-hidden="true">
+                  J
+                </span>
+                <p>
+                  Your {noun} is ready.{' '}
+                  {kind === 'mobile' ? 'Tap around the phone on the right.' : 'Look at it on the right.'} Want
+                  to change anything? Tell me, or tap a suggestion.
+                </p>
+              </div>
+            )}
+          </div>
+          <form
+            className="jk-compose"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!building) void start();
+            }}
+          >
+            {!building && (
+              <div className="jk-suggest">
+                {suggestions.map((t) => (
+                  <button key={t} type="button" onClick={() => setRequest(t)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="jk-input">
+              <textarea
+                aria-label="Tell Jack what to change"
+                rows={1}
+                maxLength={4000}
+                disabled={building}
+                placeholder={building ? 'Jack is working…' : 'Tell Jack what to change'}
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    if (!building && request.trim()) void start();
+                  }
+                }}
               />
-            )
-          ) : (
-            <div className="apw-blank">
-              <Icon name="eye" size={24} />
-              <span>{`Your ${info.noun} appears here as soon as Jack has written its first page.`}</span>
+              {building ? (
+                <button type="button" className="jk-send" aria-label="Stop" onClick={() => void stop()}>
+                  <Icon name="square" size={16} />
+                </button>
+              ) : (
+                <button type="submit" className="jk-send" aria-label="Send" disabled={!request.trim()}>
+                  <Icon name="send" size={16} />
+                </button>
+              )}
             </div>
-          )}
+          </form>
+        </aside>
+
+        <section className="jk-stage" aria-label="Your project">
+          <div className="jk-stagebar">
+            <ol className="jk-steps" aria-label="Where you are">
+              {STEPS.map((t, i) => (
+                <li
+                  key={t}
+                  data-done={i < stepNow - 1 || (i === 3 && !!app.live?.online)}
+                  data-now={i === stepNow - 1}
+                >
+                  {i === 3 && !building ? (
+                    <button type="button" className="jk-step-btn" onClick={() => setPub(true)}>
+                      {app.live?.online ? '✓ ' : '4 '}
+                      {t}
+                    </button>
+                  ) : (
+                    <>
+                      {i < stepNow - 1 ? '✓ ' : `${i + 1} `}
+                      {t}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <div className="jk-stagebar-right">
+              {kind === 'mobile' && tab !== 'code' && <span>Tap the screen. It works like a real app.</span>}
+              {tab !== 'code' && deviceButtons}
+              {hasBackend && <span>Front end only; backend/ is in the zip</span>}
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="refresh-cw"
+                disabled={!html}
+                onClick={() => setReload((n) => n + 1)}
+              >
+                Reload
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setTab(tab === 'code' ? 'preview' : 'code')}>
+                {tab === 'code' ? 'Back to preview' : 'Code (for developers)'}
+              </Button>
+            </div>
+          </div>
+          <div className="jk-stage-body">
+            {tab === 'code' ? (
+              <section className="apw-code" aria-label="Code">
+                <ul className="apw-tree">
+                  {paths.length === 0 && <li className="apw-none">No files yet.</li>}
+                  {paths.map((p) => (
+                    <li key={p}>
+                      <button className="apw-file" aria-current={p === selected} onClick={() => select(p)}>
+                        <Icon name={writing === p ? 'loader-circle' : 'file-text'} size={14} />
+                        <span>{p}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="apw-editor">
+                  <div className="apw-editor-bar">
+                    <span>{selected ? `${selected} · ${languageOf(selected)}` : 'No file open'}</span>
+                    <span className="apw-editor-actions">
+                      {dirty && (
+                        <Button size="sm" variant="primary" onClick={() => void save()}>
+                          Save
+                        </Button>
+                      )}
+                      {selected && !building && (
+                        <Button size="sm" variant="ghost" icon="trash-2" onClick={() => void remove()}>
+                          Delete
+                        </Button>
+                      )}
+                    </span>
+                  </div>
+                  <textarea
+                    className="apw-text"
+                    spellCheck={false}
+                    aria-label={selected ? `Code of ${selected}` : 'Code'}
+                    value={shown}
+                    readOnly={building || !selected}
+                    onChange={(e) => setDraft(e.target.value)}
+                  />
+                </div>
+              </section>
+            ) : (
+              screen()
+            )}
+          </div>
         </section>
       </div>
 
-      <section className="apw-steps" aria-label="Step by step">
-        <h2 className="apw-steps-title">Step by step</h2>
-        {steps.length === 0 ? (
-          <p className="apw-none">Every change Jack makes is listed here, with the files it touched.</p>
-        ) : (
-          <ol className="apw-steplist">
-            {steps.map((s, i) => (
-              <li key={i} className="apw-step" data-running={s.running}>
-                <b>{s.request}</b>
-                {s.note && <p>{s.note}</p>}
-                <span className="apw-chips">
-                  {s.changed.map((p) => (
-                    <button key={p} className="apw-chip" onClick={() => files[p] !== undefined && select(p)}>
-                      {p}
-                    </button>
-                  ))}
-                  {s.removed.map((p) => (
-                    <span key={p} className="apw-chip apw-chip-removed">
-                      {p} removed
-                    </span>
-                  ))}
-                  {s.running && <span className="apw-chip">writing…</span>}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      {full && (
+        <div className="apf" role="dialog" aria-modal="true" aria-label="Full screen preview">
+          <div className="apf-bar">
+            <button type="button" className="jk-pill" onClick={() => setFull(false)}>
+              <Icon name="arrow-left" size={16} />
+              Back to editing
+            </button>
+            <span className="apf-title">{app.name}</span>
+            <span className="apf-right">
+              <Bunny guide={guide} />
+              <a className="jk-pill" href={`/api/apps/${app.id}/zip`} download>
+                <Icon name="download" size={16} />
+                Download .zip
+              </a>
+              <button type="button" className="jk-pill jk-pill-main" onClick={() => setPub(true)}>
+                {app.live?.online ? 'Your link' : 'Put it online'}
+                <Icon name="arrow-right" size={18} />
+              </button>
+            </span>
+          </div>
+          {kind === 'website' && <div className="apf-devrow">{deviceButtons}</div>}
+          <div className="apf-body">{screen(true)}</div>
+        </div>
+      )}
+      {pub && <PublishPanel app={app} noun={noun} onApp={(a) => setApp(a)} onClose={() => setPub(false)} />}
     </div>
   );
 }

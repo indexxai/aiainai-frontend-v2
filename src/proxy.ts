@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { PATH_HEADER, SESSION_COOKIES } from './lib/auth/redirect';
+import { isSitePath } from './lib/apps/reserved';
 
 const AUTH_PAGES = ['/signin', '/signup', '/verify', '/forgot', '/reset'];
 /** Open to everyone, signed in or not: documents shared by link. */
@@ -15,6 +16,8 @@ export function proxy(req: NextRequest) {
   const hasSession = SESSION_COOKIES.some((n) => req.cookies.has(n));
   const onAuthPage = AUTH_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (PUBLIC_PAGES.some((p) => pathname.startsWith(p))) return NextResponse.next();
+  // A site someone put online (/<handle>/<project>): anyone can open it; the backend serves it.
+  if (isSitePath(pathname)) return NextResponse.next();
 
   // Signed-out visitors to the home page see the Jack’s AI landing page (the address stays "/").
   if (!hasSession && pathname === '/') {

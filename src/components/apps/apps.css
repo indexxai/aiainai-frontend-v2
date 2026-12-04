@@ -467,3 +467,669 @@
   transform: scale(0.72);
   transform-origin: top left;
 }
+
+/* ── Plan, bunny, devices and full screen ───────────────────────────────────── */
+.apl-ask {
+  max-width: 860px;
+}
+.apw-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* The bunny: "What's next?" */
+.bny {
+  position: relative;
+  display: inline-flex;
+}
+.bny-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 500 14px/20px var(--font-sans);
+  cursor: pointer;
+}
+.bny-btn:hover {
+  background: var(--surface-hover);
+}
+.bny-btn:focus-visible,
+.bny-ok:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.bny-ic {
+  display: block;
+  width: 17px;
+  height: 21px;
+  background: currentColor;
+  -webkit-mask: url('/brand/yays-icon.png') center / contain no-repeat;
+  mask: url('/brand/yays-icon.png') center / contain no-repeat;
+}
+.bny-pop {
+  position: absolute;
+  z-index: 60;
+  top: 100%;
+  right: 0;
+  margin-top: 12px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.bny-label {
+  font: 600 11px/14px var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.bny-head {
+  font: 600 17px/24px var(--font-sans);
+}
+.bny-steps {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font: 400 14px/20px var(--font-sans);
+}
+.bny-steps li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.bny-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 12px/1 var(--font-sans);
+}
+.bny-foot {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--bg) 25%, transparent);
+  font: 400 13px/18px var(--font-sans);
+  opacity: 0.8;
+}
+.bny-ok {
+  margin-top: 6px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 14px/1 var(--font-sans);
+  cursor: pointer;
+}
+
+/* The plan, in plain words */
+.apq {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1040px;
+}
+.apq-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--surface), var(--bg));
+}
+.apq-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-muted);
+  font: 500 13px/18px var(--font-sans);
+}
+.apq-namebox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-faint);
+}
+.apq-name {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: 700 clamp(28px, 4.2vw, 42px) / 1.15 var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.apq-name:hover {
+  border-bottom-color: var(--line);
+}
+.apq-name:focus-visible {
+  outline: 0;
+  border-bottom-color: var(--ink);
+}
+.apq-summary {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--ink-muted);
+  font: 400 16px/26px var(--font-sans);
+}
+.apq-glance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.apq-glance span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink-muted);
+}
+.apq-glance b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.apq-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .apq-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.apq-main {
+  display: grid;
+  gap: 16px;
+}
+.apq-side {
+  position: sticky;
+  top: 16px;
+}
+@media (max-width: 860px) {
+  .apq-side {
+    position: static;
+  }
+}
+.apq-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.apq-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font: 600 15px/20px var(--font-sans);
+  color: var(--ink);
+}
+.apq-steps,
+.apq-ticks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.apq-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.apq-steps li > div {
+  display: flex;
+  flex-direction: column;
+  font: 400 14px/20px var(--font-sans);
+}
+.apq-steps b {
+  font-weight: 600;
+  font-size: 15px;
+}
+.apq-steps span:not(.apq-num) {
+  color: var(--ink-muted);
+}
+.apq-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font: 600 13px/1 var(--font-sans);
+}
+.apq-ticks li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font: 400 15px/22px var(--font-sans);
+}
+.apq-ticks svg {
+  flex: none;
+  margin-top: 4px;
+}
+.apq-q form {
+  display: grid;
+  gap: 8px;
+}
+.apq-q label {
+  font: 400 15px/22px var(--font-sans);
+}
+.apq-answer {
+  display: flex;
+  gap: 8px;
+}
+.apq-answer input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 14px/20px var(--font-sans);
+}
+.apq-sketch {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  transition: background 0.3s ease;
+}
+.apq-sk-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1 var(--font-sans);
+}
+.apq-sk-nav i {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+}
+.apq-sk-nav b {
+  margin-right: auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apq-sk-nav span {
+  width: 26px;
+  height: 5px;
+  border-radius: 3px;
+  opacity: 0.5;
+}
+.apq-sk-hero {
+  display: grid;
+  gap: 10px;
+  padding: 18px 6px 10px;
+}
+.apq-sk-hero strong {
+  font: 800 22px/1.1 var(--font-sans);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.apq-sk-hero em {
+  justify-self: start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font: 600 11px/1 var(--font-sans);
+  font-style: normal;
+  transition: background 0.3s ease;
+}
+.apq-sk-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.apq-sk-cards u {
+  height: 44px;
+  border-radius: 10px;
+}
+.apq-sketch[data-phone='true'] {
+  max-width: 210px;
+  margin-inline: auto;
+  border-radius: 26px;
+  padding: 16px 12px;
+}
+.apq-mood {
+  margin: 12px 0 14px;
+  font: 400 14px/21px var(--font-sans);
+  color: var(--ink-muted);
+}
+.apq-label {
+  margin: 0 0 8px;
+  font: 600 13px/18px var(--font-sans);
+}
+.apq-themes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.apq-theme {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 12px/16px var(--font-sans);
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+}
+.apq-theme:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink-muted);
+}
+.apq-theme[aria-checked='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.apq-theme span {
+  display: flex;
+}
+.apq-theme i {
+  width: 18px;
+  height: 18px;
+  margin-right: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--bg);
+}
+.apq-fine {
+  margin-top: 12px;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--ink-muted);
+}
+.apq-fine summary {
+  cursor: pointer;
+}
+.apq-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+.apq-color {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--ink-muted);
+}
+.apq-color input {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
+}
+.apq-notes {
+  padding: 14px 18px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink-muted);
+}
+.apq-notes summary {
+  cursor: pointer;
+}
+.apq-notes ul {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.apq-ask {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.apq-ask > label {
+  font: 600 15px/20px var(--font-sans);
+}
+.apq-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.apq-quick button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 13px/16px var(--font-sans);
+  cursor: pointer;
+}
+.apq-quick button:hover {
+  border-color: var(--ink-muted);
+}
+.apq-ask textarea {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/22px var(--font-sans);
+  resize: vertical;
+}
+.apq-bar {
+  position: sticky;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink-muted);
+}
+.apq-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* One panel at a time, and a page that can be shown at three sizes */
+.apw-one {
+  grid-template-columns: minmax(0, 1fr);
+  height: min(74vh, 820px);
+}
+.apw-devices {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.apw-devbtn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.apw-devbtn[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.apw-devwrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  overflow: auto;
+  background: var(--surface-sunken);
+}
+.apw-dev {
+  flex: none;
+  height: 100%;
+  border: 0;
+  background: #fff;
+  transition: width 0.25s ease;
+}
+.apw-dev[data-device='desktop'] {
+  width: 100%;
+}
+.apw-dev[data-device='tablet'] {
+  width: 768px;
+  max-width: 100%;
+  border-inline: 1px solid var(--line);
+}
+.apw-dev[data-device='phone'] {
+  width: 390px;
+  max-width: 100%;
+  border-inline: 1px solid var(--line);
+}
+.apf {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.apf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 60px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.apf-title {
+  font: 600 15px/20px var(--font-sans);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apf-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.apf-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.apf-body .apw-devwrap,
+.apf-body .apw-stage {
+  flex: 1;
+}
+@media (max-width: 720px) {
+  .apf-title {
+    display: none;
+  }
+}
+
+.apq-updated {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+  animation: apq-pop 0.35s ease;
+}
+@keyframes apq-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apq-updated {
+    animation: none;
+  }
+}
+
+.apw-linkbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font: 400 13px/18px var(--font-sans);
+  color: var(--ink-muted);
+}
+.apw-linkbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 13px/18px var(--font-sans);
+  cursor: pointer;
+}

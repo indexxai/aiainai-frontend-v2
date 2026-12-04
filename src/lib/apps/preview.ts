@@ -18,13 +18,45 @@ export function resolveLink(from: string, href: string): string | null {
   return parts.join('/');
 }
 
+/** Which project file a link inside the preview means (`about`, `/about.html#team`, `./`), or null. */
+export function resolvePage(files: PreviewFile[], from: string, href: string): string | null {
+  const clean = href.split(/[?#]/)[0] ?? '';
+  if (clean === '' || clean === '/' || clean === './')
+    return files.some((f) => f.path === 'index.html') ? 'index.html' : null;
+  const target = resolveLink(from, clean.startsWith('/') ? clean.slice(1) : clean);
+  if (target === null) return null;
+  const has = (p: string) => files.some((f) => f.path === p);
+  return (
+    [target, `${target}.html`, `${target}/index.html`].find((p) => p.endsWith('.html') && has(p)) ?? null
+  );
+}
+
+/**
+ * Keeps clicks inside the preview: a sandboxed page that follows a link would load Jack's own app
+ * in the frame. Same-page links scroll, other pages and outside links are handed to the app.
+ */
+const GUARD = `(function(){
+var send=function(m){m.jack=1;parent.postMessage(m,'*')};
+document.addEventListener('click',function(e){
+if(e.defaultPrevented)return;
+var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a)return;
+var h=a.getAttribute('href')||'';e.preventDefault();
+if(h===''||h==='#'){window.scrollTo({top:0,behavior:'smooth'});return}
+if(h.charAt(0)==='#'){var t=null;try{t=document.getElementById(decodeURIComponent(h.slice(1)))}catch(x){}
+if(t)t.scrollIntoView({behavior:'smooth'});else send({type:'missing',href:h});return}
+if(/^https?:/i.test(h)||h.indexOf('//')===0){send({type:'open',href:h});return}
+if(/^(mailto:|tel:|javascript:|data:)/i.test(h))return;
+send({type:'nav',href:h})},false);
+document.addEventListener('submit',function(e){if(!e.defaultPrevented)e.preventDefault()},false);
+})();`;
+
 const escapeScript = (s: string) => s.replace(/<\/script/gi, '<\\/script');
 const escapeStyle = (s: string) => s.replace(/<\/style/gi, '<\\/style');
 
 /**
  * One self-contained HTML string for the preview iframe: the page's own CSS and JavaScript
- * files are inlined, so the preview needs no server. Other pages open by clicking links are not
- * supported; the entry is `index.html` (or the first .html file).
+ * files are inlined, so the preview needs no server. Clicking a link to another .html file shows that
+ * page (pass it as `entry`); the default is `index.html` (or the first .html file).
  */
 export function buildPreview(files: PreviewFile[], entry?: string): string | null {
   const byPath = new Map(files.map((f) => [f.path, f.content]));
@@ -52,7 +84,8 @@ export function buildPreview(files: PreviewFile[], entry?: string): string | nul
       return js === undefined ? tag : `<script${attrs ? ` ${attrs}` : ''}>${escapeScript(js)}</script>`;
     },
   );
-  return html;
+  const guard = `<script>${escapeScript(GUARD)}</script>`;
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + guard) : guard + html;
 }
 
 /** Download-friendly language label for the editor header. */

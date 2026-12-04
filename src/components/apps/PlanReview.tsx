@@ -21,10 +21,11 @@ export function PlanReview({
   busy: boolean;
   onChange: (b: Brief) => void;
   onBuild: () => void;
-  onRevise: (change: string) => void;
+  onRevise: (change: string) => Promise<boolean>;
 }) {
   const [asking, setAsking] = useState(false);
   const [change, setChange] = useState('');
+  const [updated, setUpdated] = useState('');
   const pages = noun === 'mobile app' ? 'Screens' : 'Pages';
 
   const setColor = (i: number, hex: string) =>
@@ -130,7 +131,14 @@ export function PlanReview({
           className="apq-ask"
           onSubmit={(e) => {
             e.preventDefault();
-            if (change.trim()) onRevise(change.trim());
+            const text = change.trim();
+            if (!text || busy) return;
+            void onRevise(text).then((ok) => {
+              if (!ok) return;
+              setAsking(false);
+              setChange('');
+              setUpdated(text);
+            });
           }}
         >
           <label htmlFor="apq-change">What should be different?</label>
@@ -158,6 +166,13 @@ export function PlanReview({
             </Button>
           </div>
         </form>
+      )}
+
+      {!asking && updated && (
+        <p className="apq-updated" role="status">
+          <Icon name="check" size={14} /> Plan updated:{' '}
+          {updated.length > 90 ? `${updated.slice(0, 90)}…` : updated}
+        </p>
       )}
 
       {!asking && (

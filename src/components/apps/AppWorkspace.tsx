@@ -44,6 +44,7 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
   const [tab, setTab] = useState<'code' | 'preview'>(initial.files.length ? 'preview' : 'code');
   const [brief, setBrief] = useState<Brief | null>(initial.brief ?? null);
   const [planning, setPlanning] = useState(false);
+  const [changes, setChanges] = useState<string[]>([]);
   const [full, setFull] = useState(false);
   const [device, setDevice] = useState<Device>('desktop');
   const [reload, setReload] = useState(0);
@@ -146,25 +147,33 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     }
   };
 
-  /** Step 1: Jack works out the requirements in plain words. */
-  const makePlan = async (text: string) => {
+  /** Step 1: Jack works out the requirements in plain words. Returns whether a plan came back. */
+  const makePlan = async (text: string, remember = true): Promise<boolean> => {
     const idea = text.trim();
-    if (!idea || planning) return;
+    if (!idea || planning) return false;
     setError('');
     setPlanning(true);
-    rememberIdea(app.id, idea);
+    if (remember) rememberIdea(app.id, idea);
     const out = await planApp(app.id, idea);
     setPlanning(false);
-    if (!out.ok) return setError(out.error.message);
+    if (!out.ok) {
+      setError(out.error.message);
+      return false;
+    }
     setBrief(out.brief);
     setApp((a) => ({ ...a, name: out.name }));
     setRequest('');
+    return true;
   };
 
-  /** The person asked for something different: Jack updates the plan. */
-  const revise = (change: string) => {
+  /** The person asked for something different: Jack updates the plan (their first idea stays the base). */
+  const revise = async (change: string): Promise<boolean> => {
     const idea = recallIdea(app.id) || brief?.summary || '';
-    void makePlan(`${idea}\n\nChange wanted: ${change}`);
+    const all = [...changes, change];
+    const request = `${idea.slice(0, 1800)}\n\nChange wanted: ${all.join('; ')}`.slice(0, 3900);
+    const ok = await makePlan(request, false);
+    if (ok) setChanges(all);
+    return ok;
   };
 
   /** Step 2: build from the approved plan (their colour and name edits are saved first). */

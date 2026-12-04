@@ -839,3 +839,31 @@
     display: none;
   }
 }
+
+.apq-updated {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+  animation: apq-pop 0.35s ease;
+}
+@keyframes apq-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apq-updated {
+    animation: none;
+  }
+}

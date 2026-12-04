@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { api, type Schemas } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { KIND_LIST, KINDS, kindOf, type AppKind } from '@/lib/apps/kinds';
-import { Button, Dialog, Field, Icon, Tabs } from '@/ui';
+import { planApp, nameFromIdea, rememberIdea } from '@/lib/apps/plan';
+import { VoiceField } from '@/components/voice/Voice';
+import { Banner, Button, Icon, Tabs } from '@/ui';
 import './apps.css';
 
 type AppSummary = Schemas['AppSummaryDto'];
@@ -29,23 +31,24 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
     setKind(next);
     window.history.replaceState(null, '', next === 'mobile' ? '/apps?tab=mobile' : '/apps');
   };
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
+  const [idea, setIdea] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const close = () => {
-    setOpen(false);
-    setName('');
+  /** One sentence is enough: make the project, let Jack plan it in plain words, then open it. */
+  const begin = async () => {
+    const text = idea.trim();
+    if (!text || busy) return;
     setError('');
-  };
-  const create = async () => {
-    if (!name.trim()) return setError(`Give the ${info.noun} a name.`);
     setBusy(true);
-    const { data, error: err } = await api.POST('/api/apps', { body: { name: name.trim(), kind } });
-    setBusy(false);
-    if (!data) return setError(toApiError(err).message);
-    close();
+    const { data, error: err } = await api.POST('/api/apps', { body: { name: nameFromIdea(text), kind } });
+    if (!data) {
+      setBusy(false);
+      return setError(toApiError(err).message);
+    }
+    rememberIdea(data.id, text);
+    await planApp(data.id, text);
+    // If the plan fails (for example no credits left), the project still opens with the idea filled in.
     router.push(`/apps/${data.id}`);
     router.refresh();
   };
@@ -57,9 +60,6 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
           <h1 className="title-lg">{info.title}</h1>
           <p className="apl-sub">{info.sub}</p>
         </div>
-        <Button variant="primary" icon="plus" onClick={() => setOpen(true)}>
-          {kind === 'mobile' ? 'New mobile app' : 'New website'}
-        </Button>
       </div>
       <Tabs
         label="What to build"
@@ -67,14 +67,57 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
         value={kind}
         onChange={pick}
       />
+      <form
+        className="apw-ask apl-ask"
+        data-empty="true"
+        data-busy={busy}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void begin();
+        }}
+      >
+        <label className="apw-ask-title" htmlFor="apl-idea">
+          <Icon name="sparkles" size={18} />
+          {busy ? 'Jack is working out what you need…' : info.ask}
+        </label>
+        <VoiceField value={idea} onChange={setIdea} maxLength={4000} className="apw-ask-voice">
+          <textarea
+            id="apl-idea"
+            className="apw-prompt"
+            rows={3}
+            maxLength={4000}
+            autoFocus
+            disabled={busy}
+            placeholder={info.askPlaceholder}
+            value={idea}
+            onChange={(e) => setIdea(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void begin();
+              }
+            }}
+          />
+        </VoiceField>
+        {error && <Banner tone="danger">{error}</Banner>}
+        <div className="apw-ask-row">
+          <span className="apw-ideas">
+            {info.ideas.map((i) => (
+              <button key={i} type="button" className="apw-idea" onClick={() => setIdea(i)}>
+                {i}
+              </button>
+            ))}
+          </span>
+          <Button variant="primary" icon="sparkles" type="submit" loading={busy} disabled={!idea.trim()}>
+            Build it
+          </Button>
+        </div>
+      </form>
       {shown.length === 0 ? (
         <div className="apl-empty">
           <Icon name={info.icon} size={28} />
           <b>{info.emptyTitle}</b>
           <span>{info.emptyHint}</span>
-          <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-            {kind === 'mobile' ? 'Build your first mobile app' : 'Build your first website'}
-          </Button>
         </div>
       ) : (
         <ul className="apl-grid">
@@ -93,43 +136,6 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
           ))}
         </ul>
       )}
-      <Dialog
-        open={open}
-        title={info.dialogTitle}
-        description="Give it a name, then tell Jack what to build."
-        width={480}
-        onClose={close}
-        footer={
-          <>
-            <Button variant="ghost" onClick={close}>
-              Cancel
-            </Button>
-            <Button variant="primary" icon={info.icon} loading={busy} onClick={() => void create()}>
-              {kind === 'mobile' ? 'Create mobile app' : 'Create website'}
-            </Button>
-          </>
-        }
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void create();
-          }}
-        >
-          <Field
-            label="Name"
-            placeholder={info.namePlaceholder}
-            value={name}
-            maxLength={120}
-            error={error || undefined}
-            autoFocus
-            onChange={(e) => {
-              setName(e.target.value);
-              setError('');
-            }}
-          />
-        </form>
-      </Dialog>
     </div>
   );
 }

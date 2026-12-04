@@ -1218,6 +1218,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jack works out the requirements first, in plain words
+         * @description Turns the idea into a plan anyone can read (what it is, who it is for, pages, features, look and colours, choices made for them). Saved on the app; the next build follows it. Send again with changes to refine it.
+         */
+        post: operations["AppsController_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{id}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the plan after the person changed it */
+        put: operations["AppsController_saveBrief"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps/{id}/build": {
         parameters: {
             query?: never;
@@ -2492,6 +2529,32 @@ export interface components {
             removed: string[];
             at: string;
         };
+        BriefPageDto: {
+            name: string;
+            what: string;
+        };
+        BriefColorDto: {
+            name: string;
+            /** @example #1a73e8 */
+            hex: string;
+        };
+        BriefLookDto: {
+            mood: string;
+            colors: components["schemas"]["BriefColorDto"][];
+            style: string;
+        };
+        BriefDto: {
+            name: string;
+            summary: string;
+            audience: string;
+            goal: string;
+            pages: components["schemas"]["BriefPageDto"][];
+            features: string[];
+            look: components["schemas"]["BriefLookDto"];
+            content: string[];
+            assumptions: string[];
+            questions: string[];
+        };
         AppDto: {
             id: string;
             name: string;
@@ -2505,11 +2568,24 @@ export interface components {
             files: components["schemas"]["AppFileDto"][];
             steps: components["schemas"]["AppStepDto"][];
             error: string | null;
+            brief: components["schemas"]["BriefDto"] | null;
         };
         SaveAppFileDto: {
             /** @example app.js */
             path: string;
             content: string;
+        };
+        PlanAppDto: {
+            /** @description The idea, in the person’s own words */
+            request: string;
+            /** @description A model key or "auto" */
+            model?: string;
+        };
+        PlanResultDto: {
+            brief: components["schemas"]["BriefDto"];
+            name: string;
+            /** @description Credits this plan cost */
+            credits: number;
         };
         BuildAppDto: {
             /** @description What to build, or what to change */
@@ -5496,6 +5572,88 @@ export interface operations {
                 };
                 content: {
                     "application/zip": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanAppDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResultDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_saveBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BriefDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };

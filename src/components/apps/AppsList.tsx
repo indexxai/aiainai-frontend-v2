@@ -9,6 +9,8 @@ import { planApp, nameFromIdea, rememberIdea } from '@/lib/apps/plan';
 import { VoiceControl, VoiceError, appendSpoken } from '@/components/voice/Voice';
 import { useVoiceTyping } from '@/lib/voice/useVoiceTyping';
 import { shownAddress } from '@/lib/apps/publish';
+import { guideFor } from '@/lib/apps/guide';
+import { Bunny } from './Bunny';
 import { usePublishHost } from '@/lib/apps/usePublishHost';
 import { Banner, Icon } from '@/ui';
 import './apps.css';
@@ -61,6 +63,9 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
 
   return (
     <div className="jk-home">
+      <div className="jk-home-bunny">
+        <Bunny guide={guideFor('describe', kind)} />
+      </div>
       <h1>What do you want to make?</h1>
       <p className="jk-home-sub">
         Describe it in your own words. Jack builds it and shows you the result. No coding.

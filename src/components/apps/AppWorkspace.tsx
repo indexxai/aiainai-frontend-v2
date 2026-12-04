@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
@@ -13,6 +14,7 @@ import { PlanReview } from './PlanReview';
 import { VoiceField } from '@/components/voice/Voice';
 import { Banner, Button, Icon, type IconName } from '@/ui';
 import './apps.css';
+import './studio.css';
 
 type Device = 'desktop' | 'tablet' | 'phone';
 const DEVICES: { id: Device; icon: IconName; label: string }[] = [
@@ -196,6 +198,8 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
 
   /** The person asked for something different: Jack updates the plan (their first idea stays the base). */
   const revise = async (change: string): Promise<boolean> => {
+    // Jack's update starts from the saved plan, so name, colour and page edits made here are saved first.
+    if (brief) await saveBrief(app.id, brief);
     const idea = recallIdea(app.id) || brief?.summary || '';
     const all = [...changes, change];
     const request = `${idea.slice(0, 1800)}\n\nChange wanted: ${all.join('; ')}`.slice(0, 3900);
@@ -321,163 +325,272 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     );
 
   const deviceButtons = kind === 'website' && (
-    <span className="apw-devices" role="group" aria-label="Screen size">
-      {DEVICES.map((d) => (
-        <button
-          key={d.id}
-          type="button"
-          className="apw-devbtn"
-          aria-pressed={device === d.id}
-          aria-label={d.label}
-          title={d.label}
-          onClick={() => setDevice(d.id)}
-        >
-          <Icon name={d.icon} size={16} />
+    <span className="jk-device" role="group" aria-label="Screen size">
+      {(full ? DEVICES : DEVICES.filter((d) => d.id !== 'tablet')).map((d) => (
+        <button key={d.id} type="button" aria-pressed={device === d.id} onClick={() => setDevice(d.id)}>
+          {d.label}
         </button>
       ))}
     </span>
   );
 
-  return (
-    <div className="apw">
-      <div className="apw-head">
-        <div className="apw-title">
-          <Link className="apw-back" href={kind === 'mobile' ? '/apps?tab=mobile' : '/apps'}>
-            <Icon name="arrow-left" size={14} />
-            {info.title}
-          </Link>
-          {stage !== 'plan' && <h1 className="title-md">{app.name}</h1>}
-          <span className="apw-meta">
-            {hasFiles ? `${paths.length} ${paths.length === 1 ? 'file' : 'files'} · ` : ''}
-            {app.credits} credits used
+  const router = useRouter();
+  const startOver = async () => {
+    await api.DELETE('/api/apps/{id}', { params: { path: { id: app.id } } });
+    router.push(kind === 'mobile' ? '/apps?tab=mobile' : '/apps');
+    router.refresh();
+  };
+
+  const idea = recallIdea(app.id);
+  const noun = info.noun;
+  const suggestions =
+    kind === 'mobile'
+      ? ['Make the buttons bigger', 'Use a different colour', 'Add a new screen']
+      : ['Make the heading bigger', 'Use a green look', 'Add a contact section'];
+
+  /** What Jack tells the person after the first build, from the plan they approved. */
+  const firstDone = brief
+    ? [
+        `Planned the ${kind === 'mobile' ? 'screens' : 'pages'}`,
+        `Chose the look: ${brief.look.mood}`,
+        'Wrote the words and example text',
+        ...(brief.features[0] ? [`Added: ${brief.features[0].toLowerCase()}`] : []),
+      ]
+    : [];
+
+  const top = (
+    <header className="jk-top">
+      <div className="jk-crumbs">
+        <Link href={kind === 'mobile' ? '/apps?tab=mobile' : '/apps'}>Websites &amp; apps</Link>
+        <span aria-hidden="true">/</span>
+        <b>{app.name}</b>
+        {hasFiles && !building && (
+          <span className="jk-saved">
+            <Icon name="check" size={14} /> Saved
           </span>
-        </div>
-        <div className="apw-actions">
-          <Bunny guide={guide} />
-          {hasFiles && !building && (
-            <Button variant="secondary" icon="maximize-2" onClick={() => setFull(true)}>
-              See it full screen
-            </Button>
-          )}
-          {!hasFiles || building ? (
-            <Button variant="secondary" icon="download" disabled>
-              Download .zip
-            </Button>
-          ) : (
-            // A plain link: the browser downloads the file, no navigation inside the app.
-            <a className="apw-dl" href={`/api/apps/${app.id}/zip`} download>
+        )}
+      </div>
+      <div className="jk-top-actions">
+        <Bunny guide={guide} />
+        {hasFiles && !building && (
+          <>
+            <a className="jk-pill" href={`/api/apps/${app.id}/zip`} download>
               <Icon name="download" size={16} />
               Download .zip
             </a>
-          )}
-        </div>
+            <button type="button" className="jk-pill jk-pill-main" onClick={() => setFull(true)}>
+              {kind === 'mobile' ? 'See it full screen' : 'See it full screen'}
+              <Icon name="arrow-right" size={18} />
+            </button>
+          </>
+        )}
       </div>
+    </header>
+  );
 
+  const banners = (
+    <>
       {error && <Banner tone="danger">{error}</Banner>}
       {reply && !error && (
         <Banner tone="neutral" icon="sparkles">{`Jack replied but didn't write any files: ${reply}`}</Banner>
       )}
+    </>
+  );
 
-      {stage === 'plan' && brief ? (
-        <PlanReview
-          brief={brief}
-          noun={info.noun}
-          busy={planning}
-          onChange={setBrief}
-          onBuild={() => void buildFromPlan()}
-          onRevise={revise}
-        />
-      ) : (
-        <form
-          className="apw-ask"
-          data-empty={!hasFiles}
-          data-busy={building || planning}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void (hasFiles ? start() : makePlan(request));
-          }}
-        >
-          <label className="apw-ask-title" htmlFor="apw-ask-input">
-            <Icon name="sparkles" size={18} />
-            {planning
-              ? 'Jack is working out what you need…'
-              : building
-                ? writing
-                  ? `Jack is writing ${writing}…`
-                  : 'Jack is working on it…'
-                : hasFiles
-                  ? 'What should Jack change?'
-                  : 'What should Jack build?'}
-          </label>
-          <VoiceField value={request} onChange={setRequest} maxLength={4000} className="apw-ask-voice">
-            <textarea
-              id="apw-ask-input"
-              className="apw-prompt"
-              rows={hasFiles ? 2 : 3}
-              maxLength={4000}
-              autoFocus
-              placeholder={
-                hasFiles ? 'e.g. add a dark mode toggle, or make the buttons bigger' : info.askPlaceholder
-              }
-              value={request}
-              disabled={building || planning}
-              onChange={(e) => setRequest(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void (hasFiles ? start() : makePlan(request));
-                }
-              }}
+  /* Before anything is built: the plan, or a simple box to start. */
+  if (!hasFiles && !building) {
+    return (
+      <div className="jk-work jk-work-plain">
+        {top}
+        <div className="jk-plain">
+          {banners}
+          {stage === 'plan' && brief ? (
+            <PlanReview
+              brief={brief}
+              noun={noun}
+              idea={idea}
+              busy={planning}
+              onChange={setBrief}
+              onBuild={() => void buildFromPlan()}
+              onRevise={revise}
+              onStartOver={() => void startOver()}
             />
-          </VoiceField>
-          <div className="apw-ask-row">
-            {!hasFiles && !building ? (
-              <span className="apw-ideas">
-                {info.ideas.map((i) => (
-                  <button key={i} type="button" className="apw-idea" onClick={() => setRequest(i)}>
-                    {i}
+          ) : (
+            <form
+              className="jk-box jk-start-box"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void makePlan(request);
+              }}
+            >
+              <textarea
+                aria-label="Describe what you want to make"
+                rows={3}
+                maxLength={4000}
+                autoFocus
+                disabled={planning}
+                placeholder={info.askPlaceholder}
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+              />
+              <div className="jk-box-row">
+                <span>{planning ? 'Jack is working out what you need…' : ''}</span>
+                <button type="submit" className="jk-pill jk-pill-main" disabled={planning || !request.trim()}>
+                  Plan it
+                  <Icon name="arrow-right" size={18} />
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+        {full && null}
+      </div>
+    );
+  }
+
+  const stepNow = full ? 3 : 2;
+  const STEPS = ['Describe', 'Build', 'Preview', 'Put online'];
+
+  return (
+    <div className="jk-work">
+      {top}
+      {banners}
+      <div className="jk-split">
+        <aside className="jk-chat" aria-label="Chat with Jack">
+          <div className="jk-msgs" aria-live="polite">
+            {steps.map((s, i) => (
+              <div key={i} className="jk-turn">
+                <div className="jk-msg-you">{i === 0 && idea ? idea : s.request}</div>
+                <div className="jk-msg">
+                  <span className="jk-avatar" aria-hidden="true">
+                    J
+                  </span>
+                  <div>
+                    {s.running ? (
+                      <p>
+                        <Icon name="loader-circle" size={14} className="as-spin" />{' '}
+                        {writing ? `Writing ${writing}…` : 'Working on it…'}
+                      </p>
+                    ) : i === 0 && brief ? (
+                      <>
+                        <p>I understood: {brief.summary} I built it.</p>
+                        <ul className="jk-done">
+                          {firstDone.map((d) => (
+                            <li key={d}>
+                              <Icon name="check" size={14} />
+                              {d}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p>{s.note || 'Done.'}</p>
+                    )}
+                    {(s.changed.length > 0 || s.removed.length > 0) && (
+                      <div className="jk-files">
+                        {s.changed.map((p) => (
+                          <button key={p} type="button" onClick={() => files[p] !== undefined && select(p)}>
+                            {p}
+                          </button>
+                        ))}
+                        {s.removed.map((p) => (
+                          <span key={p} className="jk-gone">
+                            {p} removed
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {!building && hasFiles && (
+              <div className="jk-msg">
+                <span className="jk-avatar" aria-hidden="true">
+                  J
+                </span>
+                <p>
+                  Your {noun} is ready.{' '}
+                  {kind === 'mobile' ? 'Tap around the phone on the right.' : 'Look at it on the right.'} Want
+                  to change anything? Tell me, or tap a suggestion.
+                </p>
+              </div>
+            )}
+          </div>
+          <form
+            className="jk-compose"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!building) void start();
+            }}
+          >
+            {!building && (
+              <div className="jk-suggest">
+                {suggestions.map((t) => (
+                  <button key={t} type="button" onClick={() => setRequest(t)}>
+                    {t}
                   </button>
                 ))}
-              </span>
-            ) : (
-              <span className="apw-hint">Enter to send · Shift+Enter for a new line</span>
+              </div>
             )}
-            {building ? (
-              <Button variant="secondary" icon="square" onClick={() => void stop()}>
-                Stop
-              </Button>
-            ) : (
+            <div className="jk-input">
+              <textarea
+                aria-label="Tell Jack what to change"
+                rows={1}
+                maxLength={4000}
+                disabled={building}
+                placeholder={building ? 'Jack is working…' : 'Tell Jack what to change'}
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    if (!building && request.trim()) void start();
+                  }
+                }}
+              />
+              {building ? (
+                <button type="button" className="jk-send" aria-label="Stop" onClick={() => void stop()}>
+                  <Icon name="square" size={16} />
+                </button>
+              ) : (
+                <button type="submit" className="jk-send" aria-label="Send" disabled={!request.trim()}>
+                  <Icon name="send" size={16} />
+                </button>
+              )}
+            </div>
+          </form>
+        </aside>
+
+        <section className="jk-stage" aria-label="Your project">
+          <div className="jk-stagebar">
+            <ol className="jk-steps" aria-label="Where you are">
+              {STEPS.map((t, i) => (
+                <li key={t} data-done={i < stepNow - 1} data-now={i === stepNow - 1}>
+                  {i < stepNow - 1 ? '✓ ' : i === stepNow - 1 ? `${i + 1} ` : `${i + 1} `}
+                  {t}
+                </li>
+              ))}
+            </ol>
+            <div className="jk-stagebar-right">
+              {kind === 'mobile' && tab !== 'code' && <span>Tap the screen. It works like a real app.</span>}
+              {tab !== 'code' && deviceButtons}
+              {hasBackend && <span>Front end only; backend/ is in the zip</span>}
               <Button
-                variant="primary"
-                icon="send"
-                type="submit"
-                loading={planning}
-                disabled={!request.trim()}
+                size="sm"
+                variant="ghost"
+                icon="refresh-cw"
+                disabled={!html}
+                onClick={() => setReload((n) => n + 1)}
               >
-                {hasFiles ? 'Change' : 'Plan it'}
+                Reload
               </Button>
-            )}
+              <Button size="sm" variant="ghost" onClick={() => setTab(tab === 'code' ? 'preview' : 'code')}>
+                {tab === 'code' ? 'Back to preview' : 'Code (for developers)'}
+              </Button>
+            </div>
           </div>
-        </form>
-      )}
-
-      {(hasFiles || building) && (
-        <>
-          <div className="apw-tabs" role="tablist">
-            {(['preview', 'code'] as const).map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={tab === t}
-                className="apw-tab"
-                onClick={() => setTab(t)}
-              >
-                {t === 'code' ? 'Code (for developers)' : 'Preview'}
-              </button>
-            ))}
-          </div>
-
-          <div className="apw-split apw-one" data-tab={tab}>
+          <div className="jk-stage-body">
             {tab === 'code' ? (
               <section className="apw-code" aria-label="Code">
                 <ul className="apw-tree">
@@ -518,77 +631,29 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
                 </div>
               </section>
             ) : (
-              <section className="apw-preview" aria-label="Preview">
-                <div className="apw-editor-bar">
-                  <span>
-                    Preview
-                    {hasBackend && (
-                      <span className="apw-note"> · front end only; backend/ is in the zip</span>
-                    )}
-                  </span>
-                  <span className="apw-editor-actions">
-                    {deviceButtons}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon="refresh-cw"
-                      disabled={!html}
-                      onClick={() => setReload((n) => n + 1)}
-                    >
-                      Reload
-                    </Button>
-                  </span>
-                </div>
-                {screen()}
-              </section>
+              screen()
             )}
           </div>
-        </>
-      )}
-
-      {(hasFiles || building) && (
-        <section className="apw-steps" aria-label="Step by step">
-          <h2 className="apw-steps-title">Step by step</h2>
-          <ol className="apw-steplist">
-            {steps.map((s, i) => (
-              <li key={i} className="apw-step" data-running={s.running}>
-                <b>{s.request}</b>
-                {s.note && <p>{s.note}</p>}
-                <span className="apw-chips">
-                  {s.changed.map((p) => (
-                    <button key={p} className="apw-chip" onClick={() => files[p] !== undefined && select(p)}>
-                      {p}
-                    </button>
-                  ))}
-                  {s.removed.map((p) => (
-                    <span key={p} className="apw-chip apw-chip-removed">
-                      {p} removed
-                    </span>
-                  ))}
-                  {s.running && <span className="apw-chip">writing…</span>}
-                </span>
-              </li>
-            ))}
-          </ol>
         </section>
-      )}
+      </div>
 
       {full && (
         <div className="apf" role="dialog" aria-modal="true" aria-label="Full screen preview">
           <div className="apf-bar">
-            <Button variant="ghost" icon="arrow-left" onClick={() => setFull(false)}>
+            <button type="button" className="jk-pill" onClick={() => setFull(false)}>
+              <Icon name="arrow-left" size={16} />
               Back to editing
-            </Button>
+            </button>
             <span className="apf-title">{app.name}</span>
             <span className="apf-right">
-              {deviceButtons}
               <Bunny guide={guide} />
-              <a className="apw-dl" href={`/api/apps/${app.id}/zip`} download>
+              <a className="jk-pill" href={`/api/apps/${app.id}/zip`} download>
                 <Icon name="download" size={16} />
                 Download .zip
               </a>
             </span>
           </div>
+          {kind === 'website' && <div className="apf-devrow">{deviceButtons}</div>}
           <div className="apf-body">{screen(true)}</div>
         </div>
       )}

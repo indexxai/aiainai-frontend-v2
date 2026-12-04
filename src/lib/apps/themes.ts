@@ -91,3 +91,76 @@ export function onColor(hex: string): string {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#14141a' : '#ffffff';
 }
+
+/** The four feelings in the design: one tap sets the colours and the mood. */
+export const FEELINGS: {
+  id: string;
+  label: string;
+  dot: string;
+  mood: string;
+  colors: [string, string][];
+}[] = [
+  {
+    id: 'clean',
+    label: 'Clean and modern',
+    dot: '#ffffff',
+    mood: 'clean, modern and friendly',
+    colors: [
+      ['Cloud', '#f6f7fb'],
+      ['Indigo', '#4f46e5'],
+      ['Sky', '#38bdf8'],
+      ['Ink', '#161a2b'],
+    ],
+  },
+  {
+    id: 'warm',
+    label: 'Warm and friendly',
+    dot: '#e9a974',
+    mood: 'warm and friendly',
+    colors: [
+      ['Cream', '#fff7ec'],
+      ['Berry', '#c2255c'],
+      ['Honey', '#f5a524'],
+      ['Cocoa', '#3b2a24'],
+    ],
+  },
+  {
+    id: 'bold',
+    label: 'Bold',
+    dot: '#ffd43b',
+    mood: 'bold, energetic and confident',
+    colors: [
+      ['Sun', '#fff4e0'],
+      ['Flame', '#e8590c'],
+      ['Gold', '#ffd43b'],
+      ['Coal', '#1a1205'],
+    ],
+  },
+  {
+    id: 'elegant',
+    label: 'Elegant',
+    dot: '#8fb3a0',
+    mood: 'elegant, premium and calm',
+    colors: [
+      ['Ivory', '#faf7f2'],
+      ['Sage', '#5f7f6f'],
+      ['Sand', '#d9c5a0'],
+      ['Espresso', '#1f1a14'],
+    ],
+  },
+];
+
+export function withFeeling(brief: Brief, id: string): Brief {
+  const f = FEELINGS.find((x) => x.id === id);
+  if (!f) return brief;
+  return {
+    ...brief,
+    look: { ...brief.look, mood: f.mood, colors: f.colors.map(([name, hex]) => ({ name, hex })) },
+  };
+}
+
+/** The feeling the plan matches, if any (by mood), so its chip can show as chosen. */
+export function activeFeeling(brief: Brief): string {
+  const mood = brief.look.mood.toLowerCase();
+  return FEELINGS.find((f) => mood.startsWith(f.mood.slice(0, 12)))?.id ?? '';
+}

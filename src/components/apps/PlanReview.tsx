@@ -4,7 +4,7 @@ import type { Brief } from '@/lib/apps/plan';
 import { FEELINGS, activeFeeling, withFeeling } from '@/lib/apps/themes';
 import { Icon } from '@/ui';
 
-type Field = 'name' | 'audience' | 'pages';
+type Field = 'name' | 'audience' | 'pages' | 'sections';
 
 /**
  * Step 2 of the design: Jack says back what he understood, in four short rows with a Change link
@@ -38,12 +38,33 @@ export function PlanReview({
   const feeling = activeFeeling(brief);
   const feelingLabel = FEELINGS.find((f) => f.id === feeling)?.label ?? brief.look.mood;
   const pages = brief.pages.map((p) => p.name).join(', ');
+  const typeLabel = brief.look.fonts
+    ? {
+        serif: 'classic serif type',
+        sans: 'clean modern type',
+        rounded: 'soft rounded type',
+        mono: 'techy mono type',
+      }[brief.look.fonts]
+    : undefined;
+  const topLabel = brief.look.layout
+    ? {
+        split: 'headline beside a picture',
+        center: 'centred headline',
+        'left-visual': 'picture on the left',
+        poster: 'big poster headline',
+      }[brief.look.layout]
+    : undefined;
+  const sections = (brief.sections ?? [])
+    .filter((s) => brief.pages.some((p) => p.name.toLowerCase() === s.page.toLowerCase()))
+    .map((s) => `${s.page}: ${s.blocks.join(', ')}`)
+    .join('  ·  ');
 
   const rows: { key: Field | 'look'; label: string; value: string }[] = [
     { key: 'name', label: 'Making', value: `A ${noun} called ${brief.name}` },
     { key: 'audience', label: 'For', value: brief.audience },
     { key: 'pages', label: noun === 'mobile app' ? 'Screens' : 'Pages', value: pages },
-    { key: 'look', label: 'Look', value: feelingLabel },
+    ...(sections ? [{ key: 'sections' as const, label: 'Inside', value: sections }] : []),
+    { key: 'look', label: 'Look', value: [feelingLabel, typeLabel, topLabel].filter(Boolean).join(' · ') },
   ];
 
   const startEdit = (key: Field | 'look') => {
@@ -59,14 +80,20 @@ export function PlanReview({
       const names = [
         ...new Set(
           v
-            .split(',')
-            .map((x) => x.trim())
+            .split(/\s*(?:,|&|\+|;|\band\b)\s*/i)
+            .map((x) => x.trim().replace(/\s+(?:pages?|screens?)$/i, ''))
             .filter(Boolean),
         ),
       ].slice(0, 8);
       if (names.length)
         onChange({
           ...brief,
+          sections: names.map((n) => ({
+            page: n.slice(0, 40),
+            blocks: brief.sections?.find((s) => s.page.toLowerCase() === n.toLowerCase())?.blocks ?? [
+              'Content for this page',
+            ],
+          })),
           pages: names.map((n) => ({
             name: n.slice(0, 60),
             what:
@@ -127,7 +154,7 @@ export function PlanReview({
                 <dd>{r.value}</dd>
               )}
             </div>
-            {editing !== r.key && (
+            {editing !== r.key && r.key !== 'sections' && (
               <button type="button" className="jk-link" onClick={() => startEdit(r.key)}>
                 Change
               </button>

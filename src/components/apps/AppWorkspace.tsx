@@ -348,10 +348,28 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
 
   const idea = recallIdea(app.id);
   const noun = info.noun;
-  const suggestions =
-    kind === 'mobile'
-      ? ['Make the buttons bigger', 'Use a different colour', 'Add a new screen']
-      : ['Make the heading bigger', 'Use a green look', 'Add a contact section'];
+  // Suggestions Jack can really carry out, chosen for this project (a page it does not have yet, etc.).
+  const suggestions = (() => {
+    const have = (re: RegExp) => (brief?.pages ?? []).some((p) => re.test(p.name));
+    const bg = brief?.look.colors[0]?.hex ?? '#ffffff';
+    const dark =
+      parseInt(bg.slice(1, 3), 16) + parseInt(bg.slice(3, 5), 16) + parseInt(bg.slice(5, 7), 16) < 300;
+    if (kind === 'mobile')
+      return [
+        dark ? 'Use a light theme' : 'Use a dark theme',
+        'Use a different colour',
+        'Add a Settings screen',
+      ];
+    return [
+      !have(/gallery|work|projects|portfolio/i)
+        ? 'Add a gallery page'
+        : !have(/faq|questions/i)
+          ? 'Add an FAQ page'
+          : 'Add a reviews page',
+      'Make the heading bigger',
+      dark ? 'Use a light theme' : 'Use a dark theme',
+    ];
+  })();
 
   /** What Jack tells the person after the first build, from the plan they approved. */
   const firstDone = brief

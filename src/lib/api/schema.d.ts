@@ -2599,6 +2599,12 @@ export interface components {
             mood: string;
             colors: components["schemas"]["BriefColorDto"][];
             style: string;
+            fonts?: string;
+            layout?: string;
+        };
+        BriefSectionDto: {
+            page: string;
+            blocks: string[];
         };
         BriefDto: {
             name: string;
@@ -2607,6 +2613,8 @@ export interface components {
             goal: string;
             pages: components["schemas"]["BriefPageDto"][];
             features: string[];
+            type?: string;
+            sections?: components["schemas"]["BriefSectionDto"][];
             look: components["schemas"]["BriefLookDto"];
             content: string[];
             assumptions: string[];

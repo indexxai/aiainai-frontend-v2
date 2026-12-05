@@ -8,7 +8,7 @@ import { buildApp, type AppData } from '@/lib/apps/build';
 import { KINDS, kindOf } from '@/lib/apps/kinds';
 import { buildPreview, languageOf, resolvePage, sortPaths } from '@/lib/apps/preview';
 import { guideFor, type Stage } from '@/lib/apps/guide';
-import { planApp, recallIdea, rememberIdea, saveBrief, type Brief } from '@/lib/apps/plan';
+import { planApp, recallIdea, rememberIdea, saveBrief, takePlanError, type Brief } from '@/lib/apps/plan';
 import { Bunny } from './Bunny';
 import { PlanReview } from './PlanReview';
 import { PublishPanel } from './PublishPanel';
@@ -267,6 +267,12 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
       clearInterval(timer);
     };
   }, [resumed, app.id]);
+
+  // The first plan failed on the home page (e.g. the model did not answer): say why, once.
+  useEffect(() => {
+    const why = takePlanError(app.id);
+    if (why) queueMicrotask(() => setError(why));
+  }, [app.id]);
 
   const stop = async () => {
     abort.current?.abort();

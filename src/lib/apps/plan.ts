@@ -37,6 +37,21 @@ export function rememberIdea(id: string, idea: string) {
     sessionStorage.setItem(KEY(id), idea);
   } catch {}
 }
+/** Why the first plan could not be made on the home page, shown once when the project opens. */
+export function rememberPlanError(id: string, message: string) {
+  try {
+    sessionStorage.setItem(`${KEY(id)}:error`, message);
+  } catch {}
+}
+export function takePlanError(id: string): string {
+  try {
+    const m = sessionStorage.getItem(`${KEY(id)}:error`) ?? '';
+    sessionStorage.removeItem(`${KEY(id)}:error`);
+    return m;
+  } catch {
+    return '';
+  }
+}
 export function recallIdea(id: string): string {
   try {
     return sessionStorage.getItem(KEY(id)) ?? '';

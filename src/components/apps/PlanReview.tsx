@@ -38,6 +38,22 @@ export function PlanReview({
   const feeling = activeFeeling(brief);
   const feelingLabel = FEELINGS.find((f) => f.id === feeling)?.label ?? brief.look.mood;
   const pages = brief.pages.map((p) => p.name).join(', ');
+  const typeLabel = brief.look.fonts
+    ? {
+        serif: 'classic serif type',
+        sans: 'clean modern type',
+        rounded: 'soft rounded type',
+        mono: 'techy mono type',
+      }[brief.look.fonts]
+    : undefined;
+  const topLabel = brief.look.layout
+    ? {
+        split: 'headline beside a picture',
+        center: 'centred headline',
+        'left-visual': 'picture on the left',
+        poster: 'big poster headline',
+      }[brief.look.layout]
+    : undefined;
   const sections = (brief.sections ?? [])
     .filter((s) => brief.pages.some((p) => p.name.toLowerCase() === s.page.toLowerCase()))
     .map((s) => `${s.page}: ${s.blocks.join(', ')}`)
@@ -48,7 +64,7 @@ export function PlanReview({
     { key: 'audience', label: 'For', value: brief.audience },
     { key: 'pages', label: noun === 'mobile app' ? 'Screens' : 'Pages', value: pages },
     ...(sections ? [{ key: 'sections' as const, label: 'Inside', value: sections }] : []),
-    { key: 'look', label: 'Look', value: feelingLabel },
+    { key: 'look', label: 'Look', value: [feelingLabel, typeLabel, topLabel].filter(Boolean).join(' · ') },
   ];
 
   const startEdit = (key: Field | 'look') => {

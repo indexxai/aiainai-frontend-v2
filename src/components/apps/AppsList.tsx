@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { api, type Schemas } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { KIND_LIST, KINDS, kindOf, type AppKind } from '@/lib/apps/kinds';
-import { planApp, nameFromIdea, rememberIdea } from '@/lib/apps/plan';
+import { planApp, nameFromIdea, rememberIdea, rememberPlanError } from '@/lib/apps/plan';
 import { VoiceControl, VoiceError, appendSpoken } from '@/components/voice/Voice';
 import { useVoiceTyping } from '@/lib/voice/useVoiceTyping';
 import { shownAddress } from '@/lib/apps/publish';
@@ -60,7 +60,8 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
       return setError(toApiError(err).message);
     }
     rememberIdea(data.id, text);
-    await planApp(data.id, text);
+    const planned = await planApp(data.id, text);
+    if (!planned.ok) rememberPlanError(data.id, planned.error.message);
     // If the plan fails (for example no credits left), the project still opens with the idea filled in.
     router.push(`/apps/${data.id}`);
     router.refresh();

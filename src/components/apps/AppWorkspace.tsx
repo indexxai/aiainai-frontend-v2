@@ -43,7 +43,14 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
   const [draft, setDraft] = useState<string | null>(null);
   // The idea typed on the home page is still there if the plan could not be made (e.g. no credits).
   const [request, setRequest] = useState(() => (initial.files.length ? '' : recallIdea(initial.id)));
-  const [live, setLive] = useState<LiveStep | null>(null);
+  // Opened (or reloaded) while Jack is still building it, e.g. from another tab: show it as running and
+  // pick up the result when it is done, so nobody presses Build again or edits half-written files.
+  const stillBuilding = (a: AppData) =>
+    a.status === 'building' && Date.now() - new Date(a.updatedAt).getTime() < 5 * 60_000;
+  const [resumed, setResumed] = useState(() => stillBuilding(initial));
+  const [live, setLive] = useState<LiveStep | null>(() =>
+    resumed ? { request: 'Your last request', note: '', changed: [], removed: [], running: true } : null,
+  );
   const [error, setError] = useState('');
   const [reply, setReply] = useState('');
   const [tab, setTab] = useState<'code' | 'preview'>(initial.files.length ? 'preview' : 'code');
@@ -207,7 +214,14 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     if (brief) await saveBrief(app.id, brief);
     const idea = recallIdea(app.id) || brief?.summary || '';
     const all = [...changes, change];
-    const request = `${idea.slice(0, 1800)}\n\nChange wanted: ${all.join('; ')}`.slice(0, 3900);
+    // Keep the newest changes when there are many: the oldest are already in the saved plan.
+    const head = `${idea.slice(0, 1800)}\n\nChange wanted: `;
+    const kept: string[] = [];
+    for (const c of [...all].reverse()) {
+      if (head.length + [c, ...kept].join('; ').length > 3900) break;
+      kept.unshift(c);
+    }
+    const request = `${head}${(kept.length ? kept : [change.slice(0, 3900 - head.length)]).join('; ')}`;
     const ok = await makePlan(request, false);
     if (ok) setChanges(all);
     return ok;
@@ -230,6 +244,29 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     setFiles(toMap(data.files));
     setDone(toMap(data.files));
   };
+
+  useEffect(() => {
+    if (!resumed) return;
+    let gone = false;
+    const tick = async () => {
+      const { data } = await api.GET('/api/apps/{id}', { params: { path: { id: app.id } } });
+      if (gone || !data) return;
+      setFiles(toMap(data.files));
+      setDone(toMap(data.files));
+      if (stillBuilding(data)) return;
+      setResumed(false);
+      setLive(null);
+      setApp(data);
+      setSelected((s) => (data.files.some((f) => f.path === s) ? s : (data.files[0]?.path ?? '')));
+      if (data.files.length) setTab('preview');
+      if (data.status === 'failed' && data.error) setError(data.error);
+    };
+    const timer = setInterval(() => void tick(), 1500);
+    return () => {
+      gone = true;
+      clearInterval(timer);
+    };
+  }, [resumed, app.id]);
 
   const stop = async () => {
     abort.current?.abort();

@@ -2590,6 +2590,10 @@ export interface components {
             name: string;
             what: string;
         };
+        BriefSectionDto: {
+            page: string;
+            blocks: string[];
+        };
         BriefColorDto: {
             name: string;
             /** @example #1a73e8 */
@@ -2599,12 +2603,10 @@ export interface components {
             mood: string;
             colors: components["schemas"]["BriefColorDto"][];
             style: string;
+            /** @description serif, sans, rounded or mono */
             fonts?: string;
+            /** @description split, center, left-visual or poster */
             layout?: string;
-        };
-        BriefSectionDto: {
-            page: string;
-            blocks: string[];
         };
         BriefDto: {
             name: string;
@@ -2613,6 +2615,7 @@ export interface components {
             goal: string;
             pages: components["schemas"]["BriefPageDto"][];
             features: string[];
+            /** @description The kind of site, e.g. bakery */
             type?: string;
             sections?: components["schemas"]["BriefSectionDto"][];
             look: components["schemas"]["BriefLookDto"];

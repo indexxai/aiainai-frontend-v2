@@ -77,14 +77,13 @@ export function PlanReview({
     if (v && editing === 'name') onChange({ ...brief, name: v.slice(0, 60) });
     if (v && editing === 'audience') onChange({ ...brief, audience: v.slice(0, 300) });
     if (v && editing === 'pages') {
-      const names = [
-        ...new Set(
-          v
-            .split(/\s*(?:,|&|\+|;|\band\b)\s*/i)
-            .map((x) => x.trim().replace(/\s+(?:pages?|screens?)$/i, ''))
-            .filter(Boolean),
-        ),
-      ].slice(0, 8);
+      const typed = v
+        .split(/\s*(?:,|&|\+|;|\band\b)\s*/i)
+        .map((x) => x.trim().replace(/\s+(?:pages?|screens?)$/i, ''))
+        .filter(Boolean);
+      const names = typed
+        .filter((n, k) => typed.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === k)
+        .slice(0, 8);
       if (names.length)
         onChange({
           ...brief,

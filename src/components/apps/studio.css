@@ -893,3 +893,15 @@
 .jk-pub-url {
   box-sizing: border-box;
 }
+
+/* Build progress: elapsed time and size of the file being written. */
+.jk-clock {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.jk-clock-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.85em;
+  color: var(--ink-faint);
+}

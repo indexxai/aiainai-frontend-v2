@@ -551,6 +551,7 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
                       <p>
                         <Icon name="loader-circle" size={14} className="as-spin" />{' '}
                         {writing ? `Writing ${writing}…` : 'Working on it…'}
+                        <BuildClock size={writing ? (files[writing]?.length ?? 0) : 0} />
                       </p>
                     ) : i === 0 && brief ? (
                       <>
@@ -762,3 +763,32 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
 
 const toMap = (files: { path: string; content: string }[]) =>
   Object.fromEntries(files.map((f) => [f.path, f.content]));
+
+/**
+ * How long this build has been running and how much of the current file is written, so a big site
+ * that takes a few minutes never looks frozen. Mounted while a build runs, so it starts at zero.
+ */
+function BuildClock({ size }: { size: number }) {
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(start);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const secs = Math.floor((now - start) / 1000);
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  return (
+    <>
+      <span className="jk-clock">
+        {' '}
+        · {clock}
+        {size > 0 ? ` · ${size < 1024 ? `${size} B` : `${Math.round(size / 1024)} KB`}` : ''}
+      </span>
+      {secs >= 60 && (
+        <span className="jk-clock-note">
+          Bigger websites take a few minutes. Keep this page open; files appear as each one is finished.
+        </span>
+      )}
+    </>
+  );
+}

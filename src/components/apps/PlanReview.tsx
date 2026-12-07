@@ -1,4 +1,5 @@
 'use client';
+import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import type { Brief } from '@/lib/apps/plan';
 import { FEELINGS, activeFeeling, withFeeling } from '@/lib/apps/themes';
@@ -19,6 +20,8 @@ export function PlanReview({
   onBuild,
   onRevise,
   onStartOver,
+  short,
+  cost,
 }: {
   brief: Brief;
   noun: string;
@@ -28,6 +31,10 @@ export function PlanReview({
   onBuild: () => void;
   onRevise: (change: string) => Promise<boolean>;
   onStartOver: () => void;
+  /** Not enough credits to build this: the card that says so, shown above the buttons. */
+  short?: ReactNode;
+  /** About what building costs, when there aren't enough credits for it. */
+  cost?: number;
 }) {
   const [editing, setEditing] = useState<Field | null>(null);
   const [draft, setDraft] = useState('');
@@ -224,10 +231,13 @@ export function PlanReview({
         </p>
       )}
 
+      {short}
       <div className="jk-actions">
-        <button type="button" className="jk-pill jk-pill-main" onClick={onBuild} disabled={busy}>
-          Looks right, build my {noun}
-          <Icon name="arrow-right" size={18} />
+        <button type="button" className="jk-pill jk-pill-main" onClick={onBuild} disabled={busy || !!short}>
+          {short && cost
+            ? `Build my ${noun} · needs about ${cost.toLocaleString('en-US')} credits`
+            : `Looks right, build my ${noun}`}
+          {!short && <Icon name="arrow-right" size={18} />}
         </button>
         <button type="button" className="jk-pill" onClick={onStartOver} disabled={busy}>
           Start over

@@ -19,7 +19,14 @@ const SLOW_MS = 60_000;
  * Back from Stripe: confirm the payment (the webhook may not have arrived yet), then say what
  * it gave. Safe to refresh or leave: the payment is applied either way.
  */
-export function PaymentReturn({ sessionId }: { sessionId: string | null }) {
+export function PaymentReturn({
+  sessionId,
+  returnTo,
+}: {
+  sessionId: string | null;
+  /** The project the payment started from (Websites & apps): the way back to it. */
+  returnTo?: string | null;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   useShellCrumbs({
@@ -125,10 +132,17 @@ export function PaymentReturn({ sessionId }: { sessionId: string | null }) {
           </div>
         </dl>
         <div className="pr-btns">
-          <Link href="/" className="as-btn primary pill">
-            <Icon name="sparkles" size={16} />
-            Ask Jack something
-          </Link>
+          {returnTo ? (
+            <Link href={`${returnTo}?paid=${plan ?? 'topup'}`} className="as-btn primary pill">
+              Back to your project
+              <Icon name="arrow-right" size={16} />
+            </Link>
+          ) : (
+            <Link href="/" className="as-btn primary pill">
+              <Icon name="sparkles" size={16} />
+              Ask Jack something
+            </Link>
+          )}
           <Link href="/settings/billing" className="as-btn secondary pill">
             See billing
           </Link>
@@ -169,7 +183,9 @@ export function PaymentReturn({ sessionId }: { sessionId: string | null }) {
         </p>
         <div className="pr-btns">
           <Link
-            href={result?.kind === 'topup' ? '/settings/billing?topup=1' : '/settings/billing/plans'}
+            href={
+              returnTo ?? (result?.kind === 'topup' ? '/settings/billing?topup=1' : '/settings/billing/plans')
+            }
             className="as-btn primary pill"
           >
             Try again

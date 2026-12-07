@@ -10,6 +10,8 @@ import { buildPreview, languageOf, resolvePage, sortPaths } from '@/lib/apps/pre
 import { guideFor, type Stage } from '@/lib/apps/guide';
 import { planApp, recallIdea, rememberIdea, saveBrief, takePlanError, type Brief } from '@/lib/apps/plan';
 import { Bunny } from './Bunny';
+import { CreditsShort, useBuildCredits } from './BuildCredits';
+import { PLAN_NAMES } from '@/components/billing/checkout';
 import { PlanReview } from './PlanReview';
 import { PublishPanel } from './PublishPanel';
 import { visitUrl } from '@/lib/apps/publish';
@@ -32,8 +34,34 @@ type LiveStep = { request: string; note: string; changed: string[]; removed: str
  * One app: files and code on the left, the running result on the right, the change history
  * underneath, and a box to tell Jack what to build next. Files appear as Jack finishes them.
  */
-export function AppWorkspace({ initial }: { initial: AppData }) {
+export function AppWorkspace({
+  initial,
+  returned,
+}: {
+  initial: AppData;
+  /** Back from paying (pro, plus or topup) or from cancelling on Stripe's page. */
+  returned?: { paid?: string; cancelled?: boolean };
+}) {
   const [app, setApp] = useState(initial);
+  const credits = useBuildCredits(initial.id);
+  /** Where the paused card is, so it can be brought into view. */
+  const pausedCard = useRef<HTMLDivElement>(null);
+  const [paidNote, setPaidNote] = useState<{ tone: 'success' | 'neutral'; text: string } | null>(() =>
+    returned?.cancelled
+      ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' }
+      : returned?.paid
+        ? {
+            tone: 'success',
+            text:
+              returned.paid === 'pro' || returned.paid === 'plus'
+                ? `${PLAN_NAMES[returned.paid]} is yours for life. Its credits were added, so you can carry on.`
+                : 'Credits added, so you can carry on.',
+          }
+        : null,
+  );
+  useEffect(() => {
+    if (returned?.paid || returned?.cancelled) window.history.replaceState(null, '', `/apps/${initial.id}`);
+  }, [returned, initial.id]);
   const kind = kindOf(app.kind);
   const info = KINDS[kind];
   const [files, setFiles] = useState<Record<string, string>>(() => toMap(initial.files));
@@ -127,8 +155,8 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     setTab('code');
   };
 
-  const start = async (given?: string) => {
-    const text = (given ?? request).trim();
+  const start = async (given?: string, opts: { resume?: boolean } = {}) => {
+    const text = opts.resume ? 'Finish building' : (given ?? request).trim();
     if (!text || building) return;
     setError('');
     setReply('');
@@ -139,7 +167,7 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     let touched = false;
     const ctrl = new AbortController();
     abort.current = ctrl;
-    const outcome = await buildApp(app.id, text, ctrl.signal, {
+    const outcome = await buildApp(app.id, opts.resume ? { resume: true } : { request: text }, ctrl.signal, {
       onNote: (t) => {
         said += t;
         setLive((s) => s && { ...s, note: s.note + t });
@@ -171,7 +199,8 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     abort.current = null;
     setWriting(null);
     setLive(null);
-    if (!touched)
+    const noCredits = outcome.kind === 'error' && outcome.code === 'insufficient_credits';
+    if (!touched && !noCredits)
       setReply(said.trim() || 'Jack did not change any files. Try describing the app in a bit more detail.');
     if (outcome.kind === 'done' || outcome.kind === 'error') {
       setApp(outcome.app);
@@ -180,13 +209,20 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
       setSelected((s) =>
         outcome.app.files.some((f) => f.path === s) ? s : (outcome.app.files[0]?.path ?? ''),
       );
-      if (outcome.kind === 'error') setError(outcome.app.error ?? 'Building stopped.');
+      // Out of credits is not an error to show in red: the build pauses (or the change waits) and
+      // the card says what it needs.
+      if (noCredits) {
+        if (outcome.app.status !== 'paused' && !opts.resume && given === undefined) setRequest(text);
+        if (outcome.app.files.length) setTab('preview');
+      } else if (outcome.kind === 'error') setError(outcome.app.error ?? 'Building stopped.');
       else setTab('preview');
     } else if (outcome.kind === 'request-failed') {
       setError(outcome.error.message);
     } else {
       void refresh();
     }
+    void credits.refresh();
+    router.refresh(); // the sidebar's credits
   };
 
   /** Step 1: Jack works out the requirements in plain words. Returns whether a plan came back. */
@@ -205,6 +241,7 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
     setBrief(out.brief);
     setApp((a) => ({ ...a, name: out.name }));
     setRequest('');
+    void credits.refresh();
     return true;
   };
 
@@ -391,6 +428,43 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
 
   const idea = recallIdea(app.id);
   const noun = info.noun;
+  const est = credits.estimate;
+  const balance = est?.balance ?? 0;
+  const paused = app.status === 'paused' && !!app.pending && !building;
+  /** Building the plan costs more than the account has (checked before anything is charged). */
+  const shortToBuild = !!est && !hasFiles && est.build > balance;
+  const finishCost = est?.finish ?? null;
+  const shortToFinish = paused && hasFiles && finishCost !== null && finishCost > balance;
+  // A build that just paused: bring its card (and the way to carry on) into view.
+  useEffect(() => {
+    if (paused) pausedCard.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [paused, est?.finish]);
+  const shortForChange =
+    !!est && hasFiles && !paused && !building && !!request.trim() && est.change > balance;
+  /** A smaller first build: the first page and Contact (or the first two pages). */
+  const smaller = (() => {
+    if (!brief || brief.pages.length < 3 || !est) return undefined;
+    const contact = brief.pages.find((p) => /contact/i.test(p.name));
+    const keep = [brief.pages[0]!, contact ?? brief.pages[1]!].filter((p, i, a) => a.indexOf(p) === i);
+    const ratio = (6000 + 2500 * keep.length) / (6000 + 2500 * brief.pages.length);
+    return {
+      label: `Start with ${keep.map((p) => p.name).join(' and ')}. Add pages later.`,
+      credits: Math.max(1, Math.round(est.build * ratio)),
+      onClick: () => {
+        const names = new Set(keep.map((p) => p.name));
+        const next = {
+          ...brief,
+          pages: keep,
+          ...(brief.sections ? { sections: brief.sections.filter((x) => names.has(x.page)) } : {}),
+        };
+        setBrief(next);
+        void saveBrief(app.id, next).then((r) => {
+          if (r.ok) setApp(r.app);
+          void credits.refresh();
+        });
+      },
+    };
+  })();
   // Suggestions Jack can really carry out, chosen for this project (a page it does not have yet, etc.).
   const suggestions = (() => {
     const have = (re: RegExp) => (brief?.pages ?? []).some((p) => re.test(p.name));
@@ -459,9 +533,21 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
               See it full screen
               <Icon name="arrow-right" size={18} />
             </button>
-            <button type="button" className="jk-pill jk-pill-main" onClick={() => setPub(true)}>
-              {app.live?.online ? (app.live.behind ? 'Update it online' : 'Your link') : 'Put it online'}
-              <Icon name="arrow-right" size={18} />
+            <button
+              type="button"
+              className="jk-pill jk-pill-main"
+              onClick={() => setPub(true)}
+              disabled={paused}
+              title={paused ? 'Finish building first' : undefined}
+            >
+              {paused
+                ? 'Put it online · finish first'
+                : app.live?.online
+                  ? app.live.behind
+                    ? 'Update it online'
+                    : 'Your link'
+                  : 'Put it online'}
+              {!paused && <Icon name="arrow-right" size={18} />}
             </button>
           </>
         )}
@@ -471,6 +557,11 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
 
   const banners = (
     <>
+      {paidNote && (
+        <Banner tone={paidNote.tone} onDismiss={() => setPaidNote(null)}>
+          {paidNote.text}
+        </Banner>
+      )}
       {error && <Banner tone="danger">{error}</Banner>}
       {reply && !error && (
         <Banner tone="neutral" icon="sparkles">{`Jack replied but didn't write any files: ${reply}`}</Banner>
@@ -495,6 +586,25 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
               onBuild={() => void buildFromPlan()}
               onRevise={revise}
               onStartOver={() => void startOver()}
+              cost={est?.build}
+              short={
+                shortToBuild && est ? (
+                  <CreditsShort
+                    appId={app.id}
+                    noun={noun}
+                    needed={est.build}
+                    balance={balance}
+                    billing={credits.billing}
+                    title={`This ${noun} needs about ${est.build.toLocaleString('en-US')} credits`}
+                    text={`You have ${balance.toLocaleString('en-US')}. Nothing was charged, and this plan is saved here for when you’re ready.`}
+                    smaller={kind === 'website' ? smaller : undefined}
+                    onOwned={(m) => {
+                      setPaidNote({ tone: 'neutral', text: m });
+                      void credits.refresh();
+                    }}
+                  />
+                ) : undefined
+              }
             />
           ) : (
             <form
@@ -586,7 +696,61 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
                 </div>
               </div>
             ))}
-            {!building && hasFiles && (
+            {paused && hasFiles && (
+              <div className="jk-turn">
+                <div className="jk-msg">
+                  <span className="jk-avatar" aria-hidden="true">
+                    J
+                  </span>
+                  <div>
+                    <p>
+                      {shortToFinish
+                        ? 'I ran out of credits before finishing.'
+                        : 'Ready to finish your ' + noun + '.'}{' '}
+                      Everything so far is saved. What’s left:
+                    </p>
+                    <ul className="cr-todo">
+                      {app.pending!.what.map((w) => (
+                        <li key={w}>
+                          <Icon name="circle-pause" size={14} />
+                          {w}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                <div ref={pausedCard} />
+                {shortToFinish && finishCost !== null ? (
+                  <CreditsShort
+                    variant="stack"
+                    appId={app.id}
+                    noun={noun}
+                    needed={finishCost}
+                    balance={balance}
+                    billing={credits.billing}
+                    title="You ran out of credits halfway"
+                    text={`Finishing needs about ${finishCost.toLocaleString('en-US')} more credits, and Jack carries on from where it stopped.`}
+                    onOwned={(m) => setPaidNote({ tone: 'neutral', text: m })}
+                  />
+                ) : (
+                  <section className="cr-stack" aria-label="Finish building">
+                    <h3>Ready to finish {app.name}</h3>
+                    <button
+                      type="button"
+                      className="jk-pill jk-pill-main"
+                      onClick={() => void start(undefined, { resume: true })}
+                    >
+                      Finish building
+                      {finishCost ? ` · about ${finishCost.toLocaleString('en-US')} credits` : ''}
+                    </button>
+                    <p className="cr-small">
+                      Only what’s missing is built. The parts you already have aren’t charged again.
+                    </p>
+                  </section>
+                )}
+              </div>
+            )}
+            {!building && hasFiles && !paused && (
               <div className="jk-msg">
                 <span className="jk-avatar" aria-hidden="true">
                   J
@@ -603,10 +767,23 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
             className="jk-compose"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!building) void start();
+              if (!building && !shortForChange && !shortToFinish) void start();
             }}
           >
-            {!building && (
+            {shortForChange && est && (
+              <CreditsShort
+                variant="inline"
+                appId={app.id}
+                noun={noun}
+                needed={est.change}
+                balance={balance}
+                billing={credits.billing}
+                title={`This change needs about ${est.change.toLocaleString('en-US')} credits.`}
+                text={`You have ${balance.toLocaleString('en-US')}. Your text is kept; send it once you have credits.`}
+                onOwned={(m) => setPaidNote({ tone: 'neutral', text: m })}
+              />
+            )}
+            {!building && !paused && (
               <div className="jk-suggest">
                 {suggestions.map((t) => (
                   <button key={t} type="button" onClick={() => setRequest(t)}>
@@ -620,14 +797,20 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
                 aria-label="Tell Jack what to change"
                 rows={1}
                 maxLength={4000}
-                disabled={building}
-                placeholder={building ? 'Jack is working…' : 'Tell Jack what to change'}
+                disabled={building || shortToFinish}
+                placeholder={
+                  building
+                    ? 'Jack is working…'
+                    : shortToFinish
+                      ? 'Add credits to keep building'
+                      : 'Tell Jack what to change'
+                }
                 value={request}
                 onChange={(e) => setRequest(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
-                    if (!building && request.trim()) void start();
+                    if (!building && request.trim() && !shortForChange) void start();
                   }
                 }}
               />
@@ -636,7 +819,12 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
                   <Icon name="square" size={16} />
                 </button>
               ) : (
-                <button type="submit" className="jk-send" aria-label="Send" disabled={!request.trim()}>
+                <button
+                  type="submit"
+                  className="jk-send"
+                  aria-label="Send"
+                  disabled={!request.trim() || shortForChange || shortToFinish}
+                >
                   <Icon name="send" size={16} />
                 </button>
               )}
@@ -685,6 +873,12 @@ export function AppWorkspace({ initial }: { initial: AppData }) {
               </Button>
             </div>
           </div>
+          {paused && hasFiles && (
+            <div className="cr-strip" role="status">
+              <Icon name="circle-pause" size={16} />
+              <span>Not finished yet. Jack still has to: {app.pending!.what.join(', ').toLowerCase()}.</span>
+            </div>
+          )}
           <div className="jk-stage-body">
             {tab === 'code' ? (
               <section className="apw-code" aria-label="Code">

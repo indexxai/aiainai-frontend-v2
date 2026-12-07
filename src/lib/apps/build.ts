@@ -16,7 +16,9 @@ export interface BuildHandlers {
 }
 
 export type BuildOutcome =
-  | { kind: 'done' | 'error'; app: AppData }
+  | { kind: 'done'; app: AppData }
+  /** `insufficient_credits`: a build paused, or a change needs more than is left. */
+  | { kind: 'error'; app: AppData; code?: string; credits?: { needed: number; available: number } }
   | { kind: 'aborted' }
   | { kind: 'request-failed'; error: ApiError };
 
@@ -26,10 +28,13 @@ const dropped = (): ApiError => ({
   requestId: 'client',
 });
 
-/** Asks Jack to build or change an app and streams the changes. Aborting stops the build. */
+/**
+ * Asks Jack to build or change an app (or finish one that paused when credits ran out) and
+ * streams the changes. Aborting stops the build.
+ */
 export async function buildApp(
   id: string,
-  request: string,
+  body: { request: string } | { resume: true },
   signal: AbortSignal,
   h: BuildHandlers,
 ): Promise<BuildOutcome> {
@@ -39,7 +44,7 @@ export async function buildApp(
       method: 'POST',
       headers: { accept: 'text/event-stream', 'content-type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ request }),
+      body: JSON.stringify(body),
       signal,
     });
   } catch {
@@ -57,7 +62,8 @@ export async function buildApp(
       else if (m.event === 'file-end') h.onFileEnd?.(d.path, d.content);
       else if (m.event === 'file-removed') h.onFileRemoved?.(d.path);
       else if (m.event === 'file-skipped') h.onFileSkipped?.(d.path, d.reason);
-      else if (m.event === 'done' || m.event === 'error') return { kind: m.event, app: d.app };
+      else if (m.event === 'done') return { kind: 'done', app: d.app };
+      else if (m.event === 'error') return { kind: 'error', app: d.app, code: d.code, credits: d.credits };
     }
   } catch {
     if (signal.aborted) return { kind: 'aborted' };

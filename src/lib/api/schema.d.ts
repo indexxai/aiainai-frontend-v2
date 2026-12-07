@@ -1275,6 +1275,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{id}/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** About what building, changing or finishing this app costs, and the balance */
+        get: operations["AppsController_estimate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps/{id}/address": {
         parameters: {
             query?: never;
@@ -2557,6 +2574,11 @@ export interface components {
             plan?: "pro" | "plus";
             /** @description Close a checkout for the same thing that is still open, and start a new one */
             fresh?: boolean;
+            /**
+             * @description A project to come back to after paying
+             * @example /apps/6750c0ffee0000000000abcd
+             */
+            returnTo?: string;
         };
         CheckoutStartDto: {
             /** @description Stripe Checkout page to send the person to */
@@ -2608,7 +2630,7 @@ export interface components {
             /** @enum {string} */
             kind: "website" | "mobile";
             /** @enum {string} */
-            status: "idle" | "building" | "ready" | "stopped" | "failed";
+            status: "idle" | "building" | "ready" | "stopped" | "failed" | "paused";
             fileCount: number;
             credits: number;
             updatedAt: string;
@@ -2672,13 +2694,17 @@ export interface components {
             assumptions: string[];
             questions: string[];
         };
+        AppPendingDto: {
+            /** @description What is left, in plain words */
+            what: string[];
+        };
         AppDto: {
             id: string;
             name: string;
             /** @enum {string} */
             kind: "website" | "mobile";
             /** @enum {string} */
-            status: "idle" | "building" | "ready" | "stopped" | "failed";
+            status: "idle" | "building" | "ready" | "stopped" | "failed" | "paused";
             fileCount: number;
             credits: number;
             updatedAt: string;
@@ -2687,6 +2713,8 @@ export interface components {
             steps: components["schemas"]["AppStepDto"][];
             error: string | null;
             brief: components["schemas"]["BriefDto"] | null;
+            /** @description Paused: what is left to build */
+            pending: components["schemas"]["AppPendingDto"] | null;
         };
         SaveAppFileDto: {
             /** @example app.js */
@@ -2707,9 +2735,21 @@ export interface components {
         };
         BuildAppDto: {
             /** @description What to build, or what to change */
-            request: string;
+            request?: string;
+            /** @description Carry on a build that paused when credits ran out */
+            resume?: boolean;
             /** @description A model key or "auto" */
             model?: string;
+        };
+        AppEstimateDto: {
+            /** @description Credits the account can spend now */
+            balance: number;
+            /** @description About what building this plan costs (first build, with its checks) */
+            build: number;
+            /** @description About what one change to the current files costs */
+            change: number;
+            /** @description About what finishing a paused build costs */
+            finish: number | null;
         };
         AddressDto: {
             /** @example ayesha-khan */
@@ -5827,6 +5867,35 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_estimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppEstimateDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };

@@ -15,6 +15,8 @@ export function SignUpForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
+  // Came from a pricing button: say which plan they're about to buy.
+  const buying = next.includes('buy=plus') ? 'Jack Plus' : next.includes('buy=pro') ? 'Jack Personal' : null;
   const [name, setName] = useState('');
   const [email, setEmail] = useState(params.get('email') ?? '');
   const [password, setPassword] = useState('');
@@ -70,8 +72,12 @@ export function SignUpForm() {
         href={`/signin${next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`}
       />
       <div className="au-head">
-        <h1 className="au-title">Create your account</h1>
-        <p className="au-sub">Start free — no card needed.</p>
+        <h1 className="au-title">
+          {buying ? `Create your account to get ${buying}` : 'Create your account'}
+        </h1>
+        <p className="au-sub">
+          {buying ? 'Then you’ll pay once on Stripe’s secure page.' : 'Start free — no card needed.'}
+        </p>
       </div>
       {error && (
         <Banner tone="danger">

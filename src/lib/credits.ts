@@ -18,7 +18,7 @@ export function creditsWarning(c: CreditsLike): CreditsWarning | null {
   if (c.monthly > 0 && c.spendable < c.monthly * 0.2)
     return {
       tone: 'warning',
-      text: `You have ${c.spendable.toLocaleString('en-US')} ${c.spendable === 1 ? 'credit' : 'credits'} left this period.`,
+      text: `You have ${c.spendable.toLocaleString('en-US')} ${c.spendable === 1 ? 'credit' : 'credits'} left.`,
     };
   return null;
 }

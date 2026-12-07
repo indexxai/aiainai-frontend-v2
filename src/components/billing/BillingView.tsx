@@ -1,13 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Badge, Banner, Button, Dialog, Icon, Tabs, cx, type IconName } from '@/ui';
 import { api, type Schemas } from '@/lib/api/client';
 import { formatDay } from '@/lib/credits';
 import { useShellCrumbs } from '@/components/shell/crumbs';
 import { CreditsBanner } from './CreditsBanner';
-import { PACKS, startCheckout } from './checkout';
+import { PACKS, startCheckout, usd } from './checkout';
 import './billing.css';
 
 type Summary = Schemas['BillingSummaryDto'];
@@ -32,6 +32,17 @@ const STATUS: Record<Item['status'], { label: string; tone: 'success' | 'danger'
   expired: { label: 'Expired', tone: 'neutral' },
 };
 
+const PAY_STATUS: Record<
+  Schemas['PaymentItemDto']['status'],
+  { label: string; tone: 'success' | 'danger' | 'neutral' | 'warning'; icon?: IconName }
+> = {
+  paid: { label: 'Paid', tone: 'success' },
+  refunded: { label: 'Refunded', tone: 'neutral', icon: 'rotate-ccw' },
+  partly_refunded: { label: 'Partly refunded', tone: 'neutral', icon: 'rotate-ccw' },
+  failed: { label: 'Didn’t go through', tone: 'danger' },
+  disputed: { label: 'Under review', tone: 'warning', icon: 'shield-alert' },
+};
+
 const n = (x: number) => x.toLocaleString('en-US');
 const gb = (bytes: number) => {
   const v = bytes / 1024 ** 3;
@@ -49,18 +60,21 @@ function when(iso: string) {
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`;
 }
 
-/** Billing and usage (design: BillingFlow overview). Payments arrive with Stripe in milestone 2. */
+/** Billing and usage: plan (bought once), credits, storage, payments with receipts. */
 export function BillingView({
   summary,
   history,
   payments,
   checkout,
+  topup,
 }: {
   summary: Summary;
   history: History;
   payments: Payments;
-  /** Back from Stripe: the checkout id, or "cancelled". */
+  /** Back from Stripe without paying: "cancelled". */
   checkout?: string;
+  /** Open "Top up credits" with this pack chosen (from links elsewhere). */
+  topup?: string;
 }) {
   const pathname = usePathname();
   useShellCrumbs({
@@ -72,58 +86,30 @@ export function BillingView({
   const [cursor, setCursor] = useState(history.nextCursor);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('usage');
-  const [dialog, setDialog] = useState<'topup' | null>(null);
-  const [pack, setPack] = useState<(typeof PACKS)[number]['id']>('1200');
+  const [dialog, setDialog] = useState<'topup' | null>(topup ? 'topup' : null);
+  const [pack, setPack] = useState<(typeof PACKS)[number]['id']>(
+    PACKS.find((p) => p.id === topup)?.id ?? '1200',
+  );
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [paid, setPaid] = useState<{ tone: 'success' | 'neutral' | 'warning'; text: string } | null>(
-    checkout === 'cancelled'
-      ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' }
-      : checkout
-        ? { tone: 'neutral', text: 'Checking your payment…' }
-        : null,
+    checkout === 'cancelled' ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' } : null,
   );
-  const router = useRouter();
 
-  // Back from Stripe: confirm the payment (the webhook may not have arrived yet) and say so.
+  // Tidy the address after arriving from Stripe or a "Top up" link.
   useEffect(() => {
-    if (!checkout) return;
-    window.history.replaceState(null, '', pathname);
-    if (checkout === 'cancelled') return;
-    void api
-      .POST('/api/billing/checkout/{id}/confirm', { params: { path: { id: checkout } } })
-      .then(({ data }) => {
-        if (!data)
-          return setPaid({
-            tone: 'warning',
-            text: 'We couldn’t check that payment. Please refresh in a moment.',
-          });
-        if (data.status === 'paid') {
-          setPaid({
-            tone: 'success',
-            text:
-              data.kind === 'topup'
-                ? `Payment received. ${n(data.credits)} credits added.`
-                : `Payment received. You’re on Jack Personal${data.paidUntil ? ` until ${formatDay(data.paidUntil)}` : ''}.`,
-          });
-          router.refresh();
-        } else if (data.status === 'pending')
-          setPaid({
-            tone: 'neutral',
-            text: 'Your payment is processing. Credits appear as soon as it clears.',
-          });
-        else setPaid({ tone: 'warning', text: 'The payment didn’t go through. Nothing was charged.' });
-      });
-  }, [checkout, pathname, router]);
+    if (checkout || topup) window.history.replaceState(null, '', pathname);
+  }, [checkout, topup, pathname]);
 
   const buy = async () => {
     setPaying(true);
     setPayError(null);
-    const err = await startCheckout({ kind: 'topup', pack });
-    if (err) {
-      setPayError(err);
-      setPaying(false);
-    }
+    const r = await startCheckout({ kind: 'topup', pack }, checkout === 'cancelled');
+    if (r.kind === 'left') return;
+    // The same pack is already open on Stripe's page: carry on there, so it's paid only once.
+    if (r.kind === 'open') return window.location.assign(r.url);
+    setPayError(r.message);
+    setPaying(false);
   };
 
   const { plan, credits, storage } = summary;
@@ -131,6 +117,7 @@ export function BillingView({
   const planLeft = Math.min(credits.plan, plan.monthlyCredits);
   const pctLeft = plan.monthlyCredits ? Math.round((planLeft / plan.monthlyCredits) * 100) : 0;
   const maxTool = Math.max(1, ...summary.byTool.map((t) => t.credits));
+  const upgrade = summary.offers[0];
 
   const loadMore = async () => {
     if (!cursor) return;
@@ -187,24 +174,37 @@ export function BillingView({
             <h2 id="bl-plan" className="bl-ov">
               Plan
             </h2>
-            <Badge tone="success">Active</Badge>
+            <Badge tone="success">{plan.key === 'free' ? 'Active' : 'Yours for life'}</Badge>
           </div>
           <div>
             <div className="bl-plan-name">{plan.label}</div>
             <div className="bl-muted">
-              {plan.key === 'free' ? 'No charge · ' : '$20 a month · '}
-              {n(plan.monthlyCredits)} credits a month
+              {plan.key === 'free'
+                ? 'No charge'
+                : plan.boughtAt
+                  ? `Paid once on ${formatDay(plan.boughtAt)}`
+                  : 'Paid once'}
+              {' · '}
+              {n(plan.monthlyCredits)} free credits every month
             </div>
           </div>
           <div className="bl-muted sm">
-            {plan.paidUntil
-              ? `Paid until ${formatDay(plan.paidUntil)} · doesn’t renew automatically`
-              : `Credits renew on ${reset}`}
+            {plan.key === 'free'
+              ? `Monthly credits renew on ${reset}`
+              : 'Nothing renews, so there’s nothing to cancel.'}
           </div>
           <div className="bl-card-btns">
-            <Link href="/settings/billing/plans" className="as-btn secondary sm">
-              {plan.key === 'free' ? 'Upgrade' : 'Change plan'}
-            </Link>
+            {upgrade ? (
+              <Link href="/settings/billing/plans" className="as-btn secondary sm">
+                {upgrade.upgrade
+                  ? `Upgrade to ${upgrade.label.replace('Jack ', '')} for ${usd(upgrade.cents)}`
+                  : 'Get a plan'}
+              </Link>
+            ) : (
+              <Link href="/settings/billing/plans" className="as-btn ghost sm">
+                Compare plans
+              </Link>
+            )}
           </div>
         </section>
 
@@ -219,7 +219,7 @@ export function BillingView({
           <div
             className="bl-meter"
             role="meter"
-            aria-label="Plan credits left"
+            aria-label="Monthly credits left"
             aria-valuenow={pctLeft}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -228,13 +228,15 @@ export function BillingView({
           </div>
           <div className="bl-kvs">
             <div className="bl-kv">
-              <span>Plan credits · reset {formatDay(plan.periodEnd).replace(/ \d{4}$/, '')}</span>
+              <span>Monthly credits · reset {formatDay(plan.periodEnd).replace(/ \d{4}$/, '')}</span>
               <b>
                 {n(planLeft)} of {n(plan.monthlyCredits)}
               </b>
             </div>
             <div className="bl-kv">
-              <span>Top-up credits · roll over</span>
+              <span>
+                {plan.key === 'free' ? 'Bought credits' : 'From your plan and top-ups'} · never expire
+              </span>
               <b>{n(credits.topup)}</b>
             </div>
             <div className="bl-kv">
@@ -306,12 +308,12 @@ export function BillingView({
             </span>
             <div>
               <div className="bl-strong">
-                {payments.mode === 'off' ? 'Payments aren’t set up yet' : 'Pay as you go, by Stripe'}
+                {payments.mode === 'off' ? 'Payments are paused' : 'One-time payments, by Stripe'}
               </div>
               <div className="bl-muted sm">
                 {payments.mode === 'off'
-                  ? 'Paying for Jack Personal and buying credits will be handled securely by Stripe.'
-                  : 'Each payment is one-time: nothing renews automatically. Card details stay with Stripe; receipts go to your email.'}
+                  ? 'Buying plans and credits is paused for a moment. Please try again later.'
+                  : 'Plans and credits are paid once: nothing renews. Card details stay with Stripe; receipts go to your email and stay below.'}
               </div>
             </div>
           </div>
@@ -350,8 +352,12 @@ export function BillingView({
                     <th scope="col">Date</th>
                     <th scope="col">Item</th>
                     <th scope="col">Status</th>
+                    <th scope="col">Note</th>
                     <th scope="col" className="num">
                       Amount
+                    </th>
+                    <th scope="col">
+                      <span className="sr-only">Receipt</span>
                     </th>
                   </tr>
                 </thead>
@@ -361,13 +367,35 @@ export function BillingView({
                       <td className="muted">{when(p.at)}</td>
                       <td>{p.item}</td>
                       <td>
-                        <Badge tone="success">Paid</Badge>
+                        <Badge tone={PAY_STATUS[p.status].tone} icon={PAY_STATUS[p.status].icon}>
+                          {PAY_STATUS[p.status].label}
+                        </Badge>
+                      </td>
+                      <td className="muted">
+                        {p.note ?? (p.kind === 'plan' ? `${n(p.credits)} credits included` : 'Top-up')}
                       </td>
                       <td className="num">
                         {(p.amountCents / 100).toLocaleString('en-US', {
                           style: 'currency',
                           currency: p.currency.toUpperCase(),
                         })}
+                      </td>
+                      <td>
+                        {p.status === 'failed' ? (
+                          <Link
+                            href={
+                              p.kind === 'plan'
+                                ? '/settings/billing/plans'
+                                : `/settings/billing?topup=${p.product}`
+                            }
+                          >
+                            Try again
+                          </Link>
+                        ) : p.receiptUrl ? (
+                          <a href={p.receiptUrl} target="_blank" rel="noreferrer">
+                            Receipt
+                          </a>
+                        ) : null}
                       </td>
                     </tr>
                   ))}
@@ -423,7 +451,7 @@ export function BillingView({
       <Dialog
         open={dialog === 'topup'}
         title="Top up credits"
-        description="One-time payment. Top-up credits never expire and are used after your plan credits."
+        description="One-time payment. Top-up credits never expire and are used after your monthly credits."
         width={480}
         onClose={() => {
           setDialog(null);

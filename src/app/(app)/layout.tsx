@@ -18,9 +18,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // `expired` tells the proxy to clear the dead cookie (otherwise it would send us back here).
   if (!me) redirect('/signin?expired=1');
   // A new account answers "What will you use Jack for?" first, then carries on to where it was going.
+  // Someone who signed up to buy a plan goes straight to paying; the question waits for later.
   if (me.onboarding.askUse) {
     const path = (await headers()).get(PATH_HEADER);
-    redirect(path && path !== '/' ? `/welcome?next=${encodeURIComponent(path)}` : '/welcome');
+    if (!path?.startsWith('/settings/billing'))
+      redirect(path && path !== '/' ? `/welcome?next=${encodeURIComponent(path)}` : '/welcome');
   }
   const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === 'collapsed';
   const pending = await getPendingApprovals();

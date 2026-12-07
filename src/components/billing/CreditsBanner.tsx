@@ -3,14 +3,14 @@ import { useRouter } from 'next/navigation';
 import { Banner } from '@/ui';
 import { creditsWarning, type CreditsLike } from '@/lib/credits';
 
-/** "You have 12 credits left this period." with Top up / Upgrade, when credits run low. */
+/** "You have 12 credits left." with See plans / Add credits, when credits run low. Plans never run out. */
 export function CreditsBanner({
   credits,
   plan,
   className,
 }: {
   credits: CreditsLike;
-  plan: 'free' | 'pro';
+  plan: 'free' | 'pro' | 'plus';
   className?: string;
 }) {
   const router = useRouter();
@@ -20,8 +20,10 @@ export function CreditsBanner({
     <Banner
       tone={warning.tone}
       className={className}
-      actionLabel={plan === 'pro' ? 'Top up' : 'Upgrade'}
-      onAction={() => router.push(plan === 'pro' ? '/settings/billing' : '/settings/billing/plans')}
+      actionLabel={plan === 'free' ? 'See plans' : 'Add credits'}
+      onAction={() =>
+        router.push(plan === 'free' ? '/settings/billing/plans' : '/settings/billing?topup=1200')
+      }
     >
       {warning.text}
     </Banner>

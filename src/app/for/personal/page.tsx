@@ -16,6 +16,10 @@ import {
 import { ArtBackdrop } from '@/components/landing/ArtBackdrop';
 import { Badge, Icon, type IconName } from '@/ui';
 
+/** Pricing buttons: sign up (or sign in), then straight to paying for that plan. */
+const BUY_PRO = `/signup?next=${encodeURIComponent('/settings/billing/plans?buy=pro')}`;
+const BUY_PLUS = `/signup?next=${encodeURIComponent('/settings/billing/plans?buy=plus')}`;
+
 export const metadata: Metadata = {
   title: { absolute: 'Jack of all trades, with God’s Perspective — Jack’s AI' },
   description:
@@ -264,31 +268,31 @@ export default function PersonalPage() {
 
         <section id="pricing" className="ml-sec" aria-labelledby="ml-pricing">
           <H2 id="ml-pricing" muted="Every AI.">
-            One plan.
+            Pay once.
           </H2>
           <Plans
             plans={[
               {
                 name: 'Free',
                 price: '$0',
-                lines: ['Starter credit', 'Chat, documents, images'],
+                lines: ['100 credits every month', 'Try every feature'],
                 cta: { href: '/signup', label: 'Start free' },
               },
               {
                 name: 'Personal',
                 price: '$20',
-                per: '/ month',
-                lines: ['Monthly credit included', 'Browser, Wallet and apps'],
-                cta: { href: '/signup', label: 'Get Personal' },
+                per: 'once',
+                lines: ['2,000 credits included', 'Browser, Wallet and apps. Yours for life'],
+                cta: { href: BUY_PRO, label: 'Get Personal' },
                 main: true,
                 face: 'personal',
               },
               {
                 name: 'Plus',
                 price: '$50',
-                per: '/ month',
-                lines: ['More credit, higher limits', 'The strongest AIs'],
-                cta: { href: '/signup', label: 'Get Plus' },
+                per: 'once',
+                lines: ['7,500 credits included', 'Everything in Personal. Yours for life'],
+                cta: { href: BUY_PLUS, label: 'Get Plus' },
               },
             ]}
           />

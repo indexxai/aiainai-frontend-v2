@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { PATH_HEADER, SESSION_COOKIES } from './lib/auth/redirect';
+import { PATH_HEADER, safeNext, SESSION_COOKIES } from './lib/auth/redirect';
 import { isSitePath } from './lib/apps/reserved';
 
 const AUTH_PAGES = ['/signin', '/signup', '/verify', '/forgot', '/reset'];
@@ -40,7 +40,8 @@ export function proxy(req: NextRequest) {
     return res;
   }
   if (hasSession && (pathname === '/signin' || pathname === '/signup')) {
-    return NextResponse.redirect(new URL('/', req.url));
+    // Already signed in: go where sign-up would have led (e.g. paying for a plan from the pricing page).
+    return NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get('next')), req.url));
   }
   const forward = new Headers(req.headers);
   forward.set(PATH_HEADER, pathname + search);

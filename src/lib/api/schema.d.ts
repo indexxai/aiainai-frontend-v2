@@ -1122,7 +1122,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a one-time payment (credit top-up or a month of a plan); returns the Stripe page */
+        /** Start a one-time payment (credit top-up, or a plan bought for life); returns the Stripe page. A checkout for the same thing that is still open is returned instead (reused), unless fresh. */
         post: operations["BillingController_checkout"];
         delete?: never;
         options?: never;
@@ -1520,7 +1520,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            plan: "free" | "pro";
+            plan: "free" | "pro" | "plus";
             /** @description When plan credits reset */
             periodEnd: string;
         };
@@ -2441,15 +2441,18 @@ export interface components {
         };
         PlanInfoDto: {
             /** @enum {string} */
-            key: "free" | "pro";
+            key: "free" | "pro" | "plus";
             /** @example Free */
             label: string;
+            /** @description Credits every account gets each month (they expire at the month’s end) */
             monthlyCredits: number;
             periodStart: string;
             /** @description When plan credits reset */
             periodEnd: string;
-            /** @description Paid plans: paid up to this moment (one-time payments, no automatic renewal) */
+            /** @description Always null now: paid plans are bought once and kept for life */
             paidUntil: string | null;
+            /** @description When the paid plan was bought */
+            boughtAt: string | null;
         };
         CreditsInfoDto: {
             spendable: number;
@@ -2469,6 +2472,18 @@ export interface components {
             label: string;
             credits: number;
         };
+        PlanOfferDto: {
+            /** @enum {string} */
+            plan: "pro" | "plus";
+            /** @example Jack Plus */
+            label: string;
+            /** @description What it costs this account now, in US cents (an upgrade pays the difference) */
+            cents: number;
+            /** @description Credits it adds */
+            credits: number;
+            /** @description From a lower paid plan */
+            upgrade: boolean;
+        };
         BillingSummaryDto: {
             plan: components["schemas"]["PlanInfoDto"];
             credits: components["schemas"]["CreditsInfoDto"];
@@ -2477,6 +2492,13 @@ export interface components {
             byTool: components["schemas"]["ToolUsageDto"][];
             /** @description Credits used this period */
             usedThisPeriod: number;
+            /** @description Plans this account can buy, cheapest first */
+            offers: components["schemas"]["PlanOfferDto"][];
+            /**
+             * @description Stripe, the local stand-in, or off
+             * @enum {string}
+             */
+            payments: "live" | "sample" | "off";
         };
         HistoryItemDto: {
             id: string;
@@ -2497,9 +2519,20 @@ export interface components {
             at: string;
             /** @example 1,200 credits */
             item: string;
+            /** @enum {string} */
+            kind: "topup" | "plan";
+            product: string;
+            credits: number;
             /** @description US cents */
             amountCents: number;
             currency: string;
+            /** @enum {string} */
+            status: "paid" | "refunded" | "partly_refunded" | "failed" | "disputed";
+            note: string | null;
+            /** @description Stripe’s receipt page */
+            receiptUrl: string | null;
+            /** @description US cents refunded */
+            refundedCents: number;
         };
         PaymentsDto: {
             items: components["schemas"]["PaymentItemDto"][];
@@ -2518,22 +2551,38 @@ export interface components {
              */
             pack?: "500" | "1200" | "3000";
             /**
-             * @description Plans: the plan to pay a month of
+             * @description Plans: the plan to buy (for life)
              * @enum {string}
              */
-            plan?: "pro";
+            plan?: "pro" | "plus";
+            /** @description Close a checkout for the same thing that is still open, and start a new one */
+            fresh?: boolean;
         };
         CheckoutStartDto: {
             /** @description Stripe Checkout page to send the person to */
             url: string;
+            /** @description A checkout for the same thing was already open; this is that one */
+            reused: boolean;
         };
         CheckoutResultDto: {
             /** @enum {string} */
-            status: "paid" | "pending" | "unpaid";
+            status: "paid" | "pending" | "unpaid" | "refunded" | "failed";
             /** @enum {string} */
             kind: "topup" | "plan";
+            /** @description Pack id or plan key */
+            product: string;
+            /** @description Credits this payment added */
             credits: number;
-            paidUntil: string | null;
+            /** @description US cents */
+            amountCents: number;
+            /**
+             * @description The plan the account is on now
+             * @enum {string}
+             */
+            plan: "free" | "pro" | "plus";
+            receiptUrl: string | null;
+            /** @description Why it was refunded, for example */
+            note: string | null;
         };
         LiveDto: {
             /**

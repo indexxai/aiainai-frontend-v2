@@ -2,20 +2,17 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Badge, Banner, Button, Dialog, Icon, Tabs, cx, type IconName } from '@/ui';
+import { Badge, Banner, Button, Icon, Tabs, cx, type IconName } from '@/ui';
 import { formatDay } from '@/lib/credits';
 import { useShellCrumbs } from '@/components/shell/crumbs';
-import { PACKS, PLAN_NAMES, PLANS, startCheckout, usd, type PaidPlan, type PlanKey } from './checkout';
+import { BuyPlanDialog } from './BuyPlanDialog';
+import { PACKS, PLAN_NAMES, PLANS, usd, type PaidPlan, type PlanKey } from './checkout';
 import './plans.css';
 
 type Tab = 'personal' | 'business';
 
-export interface PlanOffer {
-  plan: PaidPlan;
-  cents: number;
-  credits: number;
-  upgrade: boolean;
-}
+export type { PlanOffer } from './BuyPlanDialog';
+import type { PlanOffer } from './BuyPlanDialog';
 
 const n = (x: number) => x.toLocaleString('en-US');
 const RANK: Record<PlanKey, number> = { free: 0, pro: 1, plus: 2 };
@@ -127,9 +124,6 @@ export function PlansView({
   const [confirm, setConfirm] = useState<PlanOffer | null>(() =>
     buy && mode !== 'off' ? (offers.find((o) => o.plan === buy) ?? null) : null,
   );
-  const [openCheckout, setOpenCheckout] = useState<{ offer: PlanOffer; url: string } | null>(null);
-  const [paying, setPaying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: 'neutral' | 'warning' | 'success'; text: string } | null>(
     cancelled
       ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' }
@@ -148,23 +142,6 @@ export function PlansView({
     if (cancelled || buy)
       window.history.replaceState(null, '', initialTab === 'business' ? '?tab=business' : pathname);
   }, [cancelled, buy, initialTab, pathname]);
-
-  // After cancelling on Stripe's page, that page is still open there: start a new one instead.
-  const pay = async (offer: PlanOffer, fresh = cancelled) => {
-    setPaying(true);
-    setError(null);
-    const r = await startCheckout({ kind: 'plan', plan: offer.plan }, fresh);
-    if (r.kind === 'left') return; // the browser is on its way to Stripe
-    setPaying(false);
-    if (r.kind === 'open') {
-      setConfirm(null);
-      setOpenCheckout({ offer, url: r.url });
-    } else if (r.alreadyOwned) {
-      setConfirm(null);
-      setMessage({ tone: 'neutral', text: r.message });
-      router.refresh();
-    } else setError(r.message);
-  };
 
   const pick = (t: string) => {
     const next = t === 'business' ? 'business' : 'personal';
@@ -274,10 +251,7 @@ export function PlansView({
                     className="pl-cta"
                     variant={p.main || offer.upgrade ? 'primary' : 'secondary'}
                     disabled={mode === 'off'}
-                    onClick={() => {
-                      setError(null);
-                      setConfirm(offer);
-                    }}
+                    onClick={() => setConfirm(offer)}
                   >
                     {offer.upgrade
                       ? `Upgrade to ${p.key === 'plus' ? 'Plus' : 'Personal'} for ${usd(offer.cents)}`
@@ -363,127 +337,18 @@ export function PlansView({
         <Link href="/settings/billing">See billing and usage</Link>
       </p>
 
-      <Dialog
-        open={!!confirm}
-        title={
-          confirm
-            ? confirm.upgrade
-              ? `Upgrade to ${PLANS[confirm.plan].name}`
-              : `Get ${PLANS[confirm.plan].name}`
-            : ''
-        }
-        description="One payment. Nothing renews, and you’re never charged again."
-        width={520}
-        onClose={() => !paying && setConfirm(null)}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setConfirm(null)} disabled={paying}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              icon="lock"
-              loading={paying}
-              onClick={() => confirm && void pay(confirm)}
-            >
-              {confirm ? `Pay ${usd(confirm.cents)} with Stripe` : 'Pay'}
-            </Button>
-          </>
-        }
-      >
-        {confirm && (
-          <div className="pl-confirm">
-            <div className="pl-lines">
-              <div>
-                <span>
-                  {confirm.upgrade
-                    ? `${PLANS[confirm.plan].name}, upgrade from ${PLAN_NAMES[current]}`
-                    : `${PLANS[confirm.plan].name}, plan for life`}
-                </span>
-                <b>{usd(confirm.cents)}.00</b>
-              </div>
-              <div className="muted">
-                <span>{n(confirm.credits)} credits</span>
-                <span>included</span>
-              </div>
-              <div className="total">
-                <span>Total today</span>
-                <b>{usd(confirm.cents)}.00 USD</b>
-              </div>
-            </div>
-            <ul className="pl-points">
-              <li>
-                <Icon name="check" size={16} />
-                Your plan starts the moment the payment goes through.
-              </li>
-              <li>
-                <Icon name="check" size={16} />
-                {spendable > 0
-                  ? `The ${n(spendable)} credits you have now stay. ${n(confirm.credits)} more are added.`
-                  : `${n(confirm.credits)} credits are added.`}
-              </li>
-              <li>
-                <Icon name="receipt" size={16} />
-                Stripe emails you a receipt, and it stays in Billing.
-              </li>
-              {confirm.plan === 'pro' && offers.some((o) => o.plan === 'plus') && (
-                <li>
-                  <Icon name="arrow-up" size={16} />
-                  <span>
-                    Want more credits?{' '}
-                    <button
-                      type="button"
-                      className="pl-link"
-                      onClick={() => setConfirm(offers.find((o) => o.plan === 'plus') ?? null)}
-                    >
-                      Switch to Plus
-                    </button>
-                    : {usd(offers.find((o) => o.plan === 'plus')!.cents)},{' '}
-                    {n(offers.find((o) => o.plan === 'plus')!.credits)} credits.
-                  </span>
-                </li>
-              )}
-            </ul>
-            {error && <Banner tone="warning">{error}</Banner>}
-            <p className="pl-small">
-              You’ll pay on Stripe’s secure page, then come straight back here. Charged in US dollars; your
-              bank may convert it and add a fee.
-            </p>
-          </div>
-        )}
-      </Dialog>
-
-      <Dialog
-        open={!!openCheckout}
-        title="You already started paying"
-        description={
-          openCheckout
-            ? `A payment page for ${PLANS[openCheckout.offer.plan].name} is still open. Carry on there, so you’re only charged once.`
-            : ''
-        }
-        width={480}
-        onClose={() => !paying && setOpenCheckout(null)}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              loading={paying}
-              onClick={() => openCheckout && void pay(openCheckout.offer, true)}
-            >
-              Start over
-            </Button>
-            <Button
-              variant="primary"
-              iconRight="arrow-right"
-              onClick={() => openCheckout && window.location.assign(openCheckout.url)}
-            >
-              Continue paying
-            </Button>
-          </>
-        }
-      >
-        {error && <Banner tone="warning">{error}</Banner>}
-      </Dialog>
+      <BuyPlanDialog
+        offer={confirm}
+        offers={offers}
+        current={current}
+        spendable={spendable}
+        fresh={cancelled}
+        onPick={setConfirm}
+        onOwned={(text) => {
+          setMessage({ tone: 'neutral', text });
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

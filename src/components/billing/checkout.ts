@@ -35,10 +35,17 @@ export type CheckoutStart =
 
 /**
  * Open Stripe's payment page. On success the browser leaves the app (and comes back to
- * /settings/billing/paid). `fresh` closes a checkout for the same thing that is still open.
+ * /settings/billing/paid). `fresh` closes a checkout for the same thing that is still open;
+ * `returnTo` (a project) is where the person lands after paying or cancelling.
  */
-export async function startCheckout(body: CheckoutBody, fresh = false): Promise<CheckoutStart> {
-  const { data, error } = await api.POST('/api/billing/checkout', { body: { ...body, fresh } });
+export async function startCheckout(
+  body: CheckoutBody,
+  fresh = false,
+  returnTo?: string,
+): Promise<CheckoutStart> {
+  const { data, error } = await api.POST('/api/billing/checkout', {
+    body: { ...body, fresh, ...(returnTo ? { returnTo } : {}) },
+  });
   if (data?.url && data.reused && !fresh) return { kind: 'open', url: data.url };
   if (data?.url) {
     window.location.assign(data.url);

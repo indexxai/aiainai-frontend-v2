@@ -1133,3 +1133,18 @@
   font: 500 13px/18px var(--font-sans);
   cursor: pointer;
 }
+
+/* "Computer": laid out at a laptop's width, scaled to fit the panel (see ComputerFrame). */
+.apw-computer {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.apw-computer > .apw-dev {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: none;
+}

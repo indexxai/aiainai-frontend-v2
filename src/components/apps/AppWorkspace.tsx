@@ -443,6 +443,18 @@ export function AppWorkspace({
   };
 
   const steps: LiveStep[] = [...app.steps.map((s) => ({ ...s, running: false })), ...(live ? [live] : [])];
+  // Keep the newest message in view: always when a step starts or ends, and while Jack writes
+  // as long as the person hasn't scrolled up to read.
+  const msgs = useRef<HTMLDivElement>(null);
+  const turns = steps.length;
+  useEffect(() => {
+    const el = msgs.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [turns, building, reply, error]);
+  useEffect(() => {
+    const el = msgs.current;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
+  }, [live?.note, live?.changed.length, writing, step]);
   const hasFiles = paths.length > 0;
 
   /** The running result: a phone frame for apps, a resizable page for websites. */
@@ -481,14 +493,18 @@ export function AppWorkspace({
         </div>
       ) : (
         <div className="apw-devwrap" data-big={big}>
-          <iframe
-            key={reload}
-            className="apw-frame apw-dev"
-            data-device={device}
-            title={`${app.name} preview`}
-            sandbox="allow-scripts allow-forms allow-modals"
-            srcDoc={html}
-          />
+          {device === 'desktop' ? (
+            <ComputerFrame key={reload} title={`${app.name} preview`} html={html} />
+          ) : (
+            <iframe
+              key={reload}
+              className="apw-frame apw-dev"
+              data-device={device}
+              title={`${app.name} preview`}
+              sandbox="allow-scripts allow-forms allow-modals"
+              srcDoc={html}
+            />
+          )}
         </div>
       )
     ) : (
@@ -745,7 +761,7 @@ export function AppWorkspace({
       {banners}
       <div className="jk-split">
         <aside className="jk-chat" aria-label="Chat with Jack">
-          <div className="jk-msgs" aria-live="polite">
+          <div className="jk-msgs" aria-live="polite" ref={msgs}>
             {steps.map((s, i) => (
               <div key={i} className="jk-turn">
                 <div className="jk-msg-you">{i === 0 && idea ? idea : s.request}</div>
@@ -1083,5 +1099,45 @@ function BuildClock({ size, since }: { size: number; since?: number | null }) {
         </span>
       )}
     </>
+  );
+}
+
+/** How wide "Computer" is drawn: a common laptop width, scaled down to fit the panel. */
+const COMPUTER_WIDTH = 1280;
+
+/**
+ * The "Computer" preview: the site laid out at a real computer's width and scaled to fit, so a
+ * narrow panel doesn't show the phone layout (a menu button instead of the links).
+ */
+function ComputerFrame({ html, title }: { html: string; title: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: e!.contentRect.width, h: e!.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const scale = size && size.w < COMPUTER_WIDTH ? size.w / COMPUTER_WIDTH : 1;
+  const width = size && scale === 1 ? size.w : COMPUTER_WIDTH;
+  return (
+    <div ref={box} className="apw-computer">
+      {size && (
+        <iframe
+          className="apw-frame apw-dev"
+          data-device="desktop"
+          title={title}
+          sandbox="allow-scripts allow-forms allow-modals"
+          srcDoc={html}
+          style={{
+            width,
+            height: size.h / scale,
+            transform: scale === 1 ? undefined : `scale(${scale})`,
+            transformOrigin: '0 0',
+          }}
+        />
+      )}
+    </div>
   );
 }

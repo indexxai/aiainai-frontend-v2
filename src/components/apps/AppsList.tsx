@@ -13,7 +13,7 @@ import { guideFor } from '@/lib/apps/guide';
 import { useShellCrumbs } from '@/components/shell/crumbs';
 import { Bunny } from './Bunny';
 import { usePublishHost } from '@/lib/apps/usePublishHost';
-import { Banner, Icon } from '@/ui';
+import { Banner, Button, Dialog, Icon, IconButton } from '@/ui';
 import './apps.css';
 import './studio.css';
 
@@ -32,12 +32,16 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
   const router = useRouter();
   const host = usePublishHost();
   const [kind, setKind] = useState<AppKind>(initialKind);
+  /** The project the person asked to delete (they confirm first). */
+  const [doomed, setDoomed] = useState<AppSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [gone, setGone] = useState<string[]>([]);
   const pathname = usePathname();
   // "What's next?" lives in the top bar, like on the other steps.
   const actions = useMemo(() => <Bunny guide={guideFor('describe', kind)} />, [kind]);
   useShellCrumbs({ path: pathname, items: [{ label: 'Websites & apps' }], actions });
   const info = KINDS[kind];
-  const shown = apps.filter((a) => kindOf(a.kind) === kind);
+  const shown = apps.filter((a) => kindOf(a.kind) === kind && !gone.includes(a.id));
   const pick = (value: string) => {
     const next = kindOf(value);
     setKind(next);
@@ -46,6 +50,16 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
   const [idea, setIdea] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    if (!doomed) return;
+    setDeleting(true);
+    const { error: err } = await api.DELETE('/api/apps/{id}', { params: { path: { id: doomed.id } } });
+    setDeleting(false);
+    if (err) return setError(toApiError(err).message);
+    setGone((g) => [...g, doomed.id]);
+    setDoomed(null);
+    router.refresh();
+  };
   const voice = useVoiceTyping((said) => setIdea((cur) => appendSpoken(cur, said, 4000)));
 
   /** One sentence is enough: make the project, let Jack plan it in plain words, then open it. */
@@ -159,11 +173,40 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
                     {a.live?.online ? 'Live' : (STATUS[a.status] ?? a.status)}
                   </span>
                 </Link>
+                <IconButton
+                  icon="trash-2"
+                  label={`Delete ${a.name}`}
+                  size="sm"
+                  className="jk-del"
+                  onClick={() => setDoomed(a)}
+                />
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <Dialog
+        open={!!doomed}
+        title={doomed ? `Delete ${doomed.name}?` : ''}
+        description={
+          doomed?.live?.online
+            ? 'Its files and its history go, and its online address stops working. This can’t be undone.'
+            : 'Its files and its history go. This can’t be undone.'
+        }
+        width={440}
+        onClose={() => !deleting && setDoomed(null)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDoomed(null)} disabled={deleting}>
+              Keep it
+            </Button>
+            <Button variant="danger" icon="trash-2" loading={deleting} onClick={() => void remove()}>
+              Delete
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

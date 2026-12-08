@@ -62,7 +62,7 @@ function when(iso: string) {
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`;
 }
 
-/** Billing and usage: plan (bought once), credits, storage, payments with receipts. */
+/** Billing and usage: plan (paid by the month or the year), credits, storage, payments with receipts. */
 export function BillingView({
   summary,
   history,
@@ -397,7 +397,15 @@ export function BillingView({
                         </Badge>
                       </td>
                       <td className="muted">
-                        {p.note ?? (p.kind === 'plan' ? `${n(p.credits)} credits included` : 'Top-up')}
+                        {p.note ??
+                          (p.kind === 'plan'
+                            ? [
+                                p.monthlyCredits ? `${n(p.monthlyCredits)} credits a month` : null,
+                                p.until ? `until ${formatDay(p.until)}` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || 'Plan'
+                            : 'Top-up')}
                       </td>
                       <td className="num">
                         {(p.amountCents / 100).toLocaleString('en-US', {

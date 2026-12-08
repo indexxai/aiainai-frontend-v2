@@ -2602,6 +2602,10 @@ export interface components {
             receiptUrl: string | null;
             /** @description US cents refunded */
             refundedCents: number;
+            /** @description Plans: paid up to here once applied */
+            until: string | null;
+            /** @description Plans: credits each month */
+            monthlyCredits: number | null;
         };
         PaymentsDto: {
             items: components["schemas"]["PaymentItemDto"][];

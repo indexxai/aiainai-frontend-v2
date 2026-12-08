@@ -14,6 +14,8 @@ import { useShellCrumbs } from '@/components/shell/crumbs';
 import { Bunny } from './Bunny';
 import { usePublishHost } from '@/lib/apps/usePublishHost';
 import { Banner, Button, Dialog, Icon, IconButton } from '@/ui';
+import { imageFiles, uploadImage } from '@/lib/apps/images';
+import { AttachButton, AttachedStrip, useAttachments } from './AttachImages';
 import './apps.css';
 import './studio.css';
 
@@ -50,6 +52,9 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
   const [idea, setIdea] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Pictures for the new project ("use my logo"): sent before the plan, so the plan says where they go.
+  const attach = useAttachments();
+  const [dropping, setDropping] = useState(false);
   const remove = async () => {
     if (!doomed) return;
     setDeleting(true);
@@ -74,6 +79,14 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
       return setError(toApiError(err).message);
     }
     rememberIdea(data.id, text);
+    for (const pic of attach.picks) {
+      const up = await uploadImage(data.id, pic);
+      if (!up.ok) {
+        // The project is there; the picture can be added again in its chat.
+        rememberPlanError(data.id, `${pic.name} couldn’t be added: ${up.message}`);
+        break;
+      }
+    }
     const planned = await planApp(data.id, text);
     if (!planned.ok) rememberPlanError(data.id, planned.error.message);
     // If the plan fails (for example no credits left), the project still opens with the idea filled in.
@@ -91,9 +104,23 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
       <form
         className="jk-box"
         data-busy={busy}
+        data-drop={dropping || undefined}
         onSubmit={(e) => {
           e.preventDefault();
           void begin();
+        }}
+        onDragOver={(e) => {
+          if (busy || !Array.from(e.dataTransfer.types).includes('Files')) return;
+          e.preventDefault();
+          setDropping(true);
+        }}
+        onDragLeave={() => setDropping(false)}
+        onDrop={(e) => {
+          setDropping(false);
+          const files = imageFiles(e.dataTransfer.files);
+          if (!files.length || busy) return;
+          e.preventDefault();
+          void attach.add(files);
         }}
       >
         <textarea
@@ -112,6 +139,12 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
           }
           value={idea}
           onChange={(e) => setIdea(e.target.value)}
+          onPaste={(e) => {
+            const files = imageFiles(e.clipboardData.files);
+            if (!files.length) return;
+            e.preventDefault();
+            void attach.add(files);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -119,6 +152,12 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
             }
           }}
         />
+        <AttachedStrip picks={attach.picks} onRemove={attach.remove} reading={attach.reading} />
+        {attach.error && (
+          <p className="jk-attach-err" role="alert">
+            {attach.error}
+          </p>
+        )}
         {error && <Banner tone="danger">{error}</Banner>}
         <VoiceError voice={voice} />
         <div className="jk-box-row">
@@ -131,8 +170,13 @@ export function AppsList({ apps, initialKind = 'website' }: { apps: AppSummary[]
             ))}
           </span>
           <span className="jk-box-go">
+            <AttachButton disabled={busy} onFiles={(f) => void attach.add(f)} />
             <VoiceControl voice={voice} label="Say it instead of typing" />
-            <button type="submit" className="jk-pill jk-pill-main" disabled={busy || !idea.trim()}>
+            <button
+              type="submit"
+              className="jk-pill jk-pill-main"
+              disabled={busy || attach.reading || !idea.trim()}
+            >
               {busy ? 'Working…' : 'Build it'}
               <Icon name="arrow-right" size={18} />
             </button>

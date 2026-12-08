@@ -1295,6 +1295,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{id}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a picture for the app (PNG, JPEG, WebP or GIF, up to 3 MB)
+         * @description It goes into the project under images/ and is never changed. Mention its path in `images` when asking Jack to build or change, so Jack sees it and uses it ("use this photo in the hero").
+         */
+        post: operations["AppsController_addAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{id}/assets/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A picture uploaded for the app (for its owner’s preview) */
+        get: operations["AppsController_asset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps/{id}/estimate": {
         parameters: {
             query?: never;
@@ -2714,6 +2751,8 @@ export interface components {
         };
         AppStepDto: {
             request: string;
+            /** @description Pictures attached to the request (their paths) */
+            images: string[];
             /** @description What Jack said it was doing */
             note: string;
             changed: string[];
@@ -2774,6 +2813,24 @@ export interface components {
             /** @description When this was saved (about every 2 seconds while writing) */
             at: string;
         };
+        AppAssetDto: {
+            /**
+             * @description Where it sits in the project
+             * @example images/shop-front-3f9a.webp
+             */
+            path: string;
+            /**
+             * @description Its name on the person’s device
+             * @example shop-front.jpg
+             */
+            name: string;
+            /** @enum {string} */
+            type: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+            /** @description Bytes */
+            size: number;
+            width: number;
+            height: number;
+        };
         AppDto: {
             id: string;
             name: string;
@@ -2793,6 +2850,8 @@ export interface components {
             pending: components["schemas"]["AppPendingDto"] | null;
             /** @description While building: what Jack is doing now */
             progress: components["schemas"]["AppProgressDto"] | null;
+            /** @description Pictures the person uploaded, oldest first */
+            assets: components["schemas"]["AppAssetDto"][];
         };
         AppFileSizeDto: {
             path: string;
@@ -2829,8 +2888,18 @@ export interface components {
             request?: string;
             /** @description Carry on a build that paused when credits ran out */
             resume?: boolean;
+            /** @description Pictures attached to this request (their paths, from POST /api/apps/{id}/assets) */
+            images?: string[];
             /** @description A model key or "auto" */
             model?: string;
+        };
+        AddAppAssetDto: {
+            /** @example shop-front.jpg */
+            name: string;
+            /** @description The picture, base64 (PNG, JPEG, WebP or GIF, up to 3 MB) */
+            data: string;
+            width?: number;
+            height?: number;
         };
         AppEstimateDto: {
             /** @description Credits the account can spend now */
@@ -5995,6 +6064,67 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_addAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddAppAssetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppAssetDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };

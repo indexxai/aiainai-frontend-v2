@@ -40,7 +40,7 @@ const STREAM_IDLE_MS = 12_000;
  */
 export async function buildApp(
   id: string,
-  body: { request: string } | { resume: true },
+  body: { request: string; images?: string[] } | { resume: true },
   signal: AbortSignal,
   h: BuildHandlers,
 ): Promise<BuildOutcome> {

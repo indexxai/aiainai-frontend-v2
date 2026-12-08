@@ -7,6 +7,8 @@ import { toApiError } from '@/lib/api/errors';
 import { buildApp, followBuild, type AppData } from '@/lib/apps/build';
 import { KINDS, kindOf } from '@/lib/apps/kinds';
 import { buildPreview, languageOf, resolvePage, sortPaths } from '@/lib/apps/preview';
+import { imageFiles, loadPictures, uploadImage, withPictures } from '@/lib/apps/images';
+import { AttachButton, AttachedStrip, useAttachments } from './AttachImages';
 import { guideFor, type Stage } from '@/lib/apps/guide';
 import { planApp, recallIdea, rememberIdea, saveBrief, takePlanError, type Brief } from '@/lib/apps/plan';
 import { Bunny } from './Bunny';
@@ -28,7 +30,15 @@ const DEVICES: { id: Device; icon: IconName; label: string }[] = [
   { id: 'phone', icon: 'smartphone', label: 'Phone' },
 ];
 
-type LiveStep = { request: string; note: string; changed: string[]; removed: string[]; running: boolean };
+type LiveStep = {
+  request: string;
+  note: string;
+  changed: string[];
+  removed: string[];
+  running: boolean;
+  /** Pictures attached to the request (their paths). */
+  images?: string[];
+};
 
 /**
  * One app: files and code on the left, the running result on the right, the change history
@@ -83,6 +93,9 @@ export function AppWorkspace({
   );
   const [error, setError] = useState('');
   const [reply, setReply] = useState('');
+  const attach = useAttachments();
+  const [uploading, setUploading] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const [tab, setTab] = useState<'code' | 'preview'>(initial.files.length ? 'preview' : 'code');
   const [brief, setBrief] = useState<Brief | null>(initial.brief ?? null);
   const [planning, setPlanning] = useState(false);
@@ -124,7 +137,25 @@ export function AppWorkspace({
   const [page, setPage] = useState<string | null>(null);
   const [linkNote, setLinkNote] = useState('');
   const doneFiles = useMemo(() => Object.entries(done).map(([path, content]) => ({ path, content })), [done]);
-  const html = useMemo(() => buildPreview(doneFiles, page ?? undefined), [doneFiles, page]);
+  // Pictures the person uploaded, as data: URLs: the preview runs in a sealed frame that can't
+  // fetch them, so they are put straight into the page.
+  const [pictures, setPictures] = useState<Record<string, string>>({});
+  const assetKey = (app.assets ?? []).map((x) => x.path).join('|');
+  useEffect(() => {
+    let gone = false;
+    void loadPictures(app.id, app.assets ?? [], pictures).then((p) => {
+      if (!gone) setPictures((cur) => ({ ...cur, ...p }));
+    });
+    return () => {
+      gone = true;
+    };
+    // Only when the list of pictures changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.id, assetKey]);
+  const html = useMemo(() => {
+    const page0 = buildPreview(doneFiles, page ?? undefined);
+    return page0 ? withPictures(page0, pictures) : page0;
+  }, [doneFiles, page, pictures]);
   const shownPage = page && page in done ? page : 'index.html';
 
   /** Links clicked inside the preview: other pages open here, outside links in a new tab. */
@@ -155,6 +186,9 @@ export function AppWorkspace({
   }, [linkNote]);
   const hasBackend = paths.some((p) => p.startsWith('backend/'));
   const shown = draft ?? files[selected] ?? '';
+  /** An uploaded picture picked in the file list (shown, not edited). */
+  const picture =
+    files[selected] === undefined ? (app.assets ?? []).find((x) => x.path === selected) : undefined;
   const dirty = draft !== null && draft !== (done[selected] ?? '');
 
   const select = (p: string) => {
@@ -164,53 +198,84 @@ export function AppWorkspace({
   };
 
   const start = async (given?: string, opts: { resume?: boolean } = {}) => {
-    const text = opts.resume ? 'Finish building' : (given ?? request).trim();
-    if (!text || building) return;
+    const sending = opts.resume || given !== undefined ? [] : attach.picks;
+    const typed = opts.resume ? 'Finish building' : (given ?? request).trim();
+    const text =
+      typed ||
+      (sending.length
+        ? sending.length === 1
+          ? 'Use this picture where it fits best.'
+          : 'Use these pictures where they fit best.'
+        : '');
+    if (!text || building || uploading) return;
     setError('');
+    // Pictures go up first; the request then names them, so Jack sees and uses them.
+    const images: string[] = [];
+    if (sending.length) {
+      setUploading(true);
+      for (const pic of sending) {
+        const r = await uploadImage(app.id, pic);
+        if (!r.ok) {
+          setUploading(false);
+          return setError(r.message);
+        }
+        images.push(r.asset.path);
+        setPictures((p) => ({ ...p, [r.asset.path]: pic.url }));
+        setApp((a) => ({ ...a, assets: [...(a.assets ?? []), r.asset] }));
+      }
+      setUploading(false);
+      attach.clear();
+    }
     setReply('');
     setDraft(null);
     setRequest('');
-    setLive({ request: text, note: '', changed: [], removed: [], running: true });
+    setLive({ request: text, note: '', changed: [], removed: [], running: true, images });
     let said = '';
     let touched = false;
     const ctrl = new AbortController();
     abort.current = ctrl;
     setStep('');
-    const outcome = await buildApp(app.id, opts.resume ? { resume: true } : { request: text }, ctrl.signal, {
-      onStep: setStep,
-      onNote: (t) => {
-        said += t;
-        setLive((s) => s && { ...s, note: s.note + t });
+    const outcome = await buildApp(
+      app.id,
+      opts.resume ? { resume: true } : { request: text, ...(images.length ? { images } : {}) },
+      ctrl.signal,
+      {
+        onStep: setStep,
+        onNote: (t) => {
+          said += t;
+          setLive((s) => s && { ...s, note: s.note + t });
+        },
+        onFileEdit: (p) => {
+          setWriting(p);
+          setEditing(true);
+        },
+        onFileStart: (p) => {
+          setWriting(p);
+          setEditing(false);
+          setSelected(p);
+          setTab('code');
+          setFiles((f) => ({ ...f, [p]: '' }));
+        },
+        onFileDelta: (p, t) => setFiles((f) => ({ ...f, [p]: (f[p] ?? '') + t })),
+        onFileEnd: (p, content) => {
+          touched = true;
+          setWriting(null);
+          setFiles((f) => ({ ...f, [p]: content }));
+          setDone((d) => ({ ...d, [p]: content }));
+          setLive((s) => s && { ...s, changed: s.changed.includes(p) ? s.changed : [...s.changed, p] });
+        },
+        onFileRemoved: (p) => {
+          touched = true;
+          const drop = (m: Record<string, string>) =>
+            Object.fromEntries(Object.entries(m).filter(([k]) => k !== p));
+          setFiles(drop);
+          setDone(drop);
+          setLive((s) => s && { ...s, removed: [...s.removed, p] });
+        },
+        // Jack tried to write over an uploaded picture: it was kept, nothing to worry about.
+        onFileSkipped: (p, reason) => !p.startsWith('images/') && setError(`${p} was skipped: ${reason}`),
       },
-      onFileEdit: (p) => {
-        setWriting(p);
-        setEditing(true);
-      },
-      onFileStart: (p) => {
-        setWriting(p);
-        setEditing(false);
-        setSelected(p);
-        setTab('code');
-        setFiles((f) => ({ ...f, [p]: '' }));
-      },
-      onFileDelta: (p, t) => setFiles((f) => ({ ...f, [p]: (f[p] ?? '') + t })),
-      onFileEnd: (p, content) => {
-        touched = true;
-        setWriting(null);
-        setFiles((f) => ({ ...f, [p]: content }));
-        setDone((d) => ({ ...d, [p]: content }));
-        setLive((s) => s && { ...s, changed: s.changed.includes(p) ? s.changed : [...s.changed, p] });
-      },
-      onFileRemoved: (p) => {
-        touched = true;
-        const drop = (m: Record<string, string>) =>
-          Object.fromEntries(Object.entries(m).filter(([k]) => k !== p));
-        setFiles(drop);
-        setDone(drop);
-        setLive((s) => s && { ...s, removed: [...s.removed, p] });
-      },
-      onFileSkipped: (p, reason) => setError(`${p} was skipped: ${reason}`),
-    });
+    );
     // The stream was cut (proxies end long requests) or went silent: Jack is still building on the
     // server, so carry on following it with short check-ins. No reload needed.
     if (outcome.kind === 'lost') {
@@ -764,7 +829,21 @@ export function AppWorkspace({
           <div className="jk-msgs" aria-live="polite" ref={msgs}>
             {steps.map((s, i) => (
               <div key={i} className="jk-turn">
-                <div className="jk-msg-you">{i === 0 && idea ? idea : s.request}</div>
+                <div className="jk-msg-you">
+                  {(s.images?.length ?? 0) > 0 && (
+                    <span className="jk-msg-pics">
+                      {s.images!.map((p) =>
+                        pictures[p] ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- the person's own picture
+                          <img key={p} src={pictures[p]} alt="" />
+                        ) : (
+                          <span key={p} className="jk-msg-pic-wait" />
+                        ),
+                      )}
+                    </span>
+                  )}
+                  {i === 0 && idea ? idea : s.request}
+                </div>
                 <div className="jk-msg">
                   <span className="jk-avatar" aria-hidden="true">
                     J
@@ -879,9 +958,23 @@ export function AppWorkspace({
           </div>
           <form
             className="jk-compose"
+            data-drop={dropping || undefined}
             onSubmit={(e) => {
               e.preventDefault();
               if (!building && !shortForChange && !shortToFinish) void start();
+            }}
+            onDragOver={(e) => {
+              if (building || !Array.from(e.dataTransfer.types).includes('Files')) return;
+              e.preventDefault();
+              setDropping(true);
+            }}
+            onDragLeave={() => setDropping(false)}
+            onDrop={(e) => {
+              setDropping(false);
+              const files = imageFiles(e.dataTransfer.files);
+              if (!files.length || building) return;
+              e.preventDefault();
+              void attach.add(files);
             }}
           >
             {shortForChange && est && (
@@ -906,7 +999,17 @@ export function AppWorkspace({
                 ))}
               </div>
             )}
+            <AttachedStrip picks={attach.picks} onRemove={attach.remove} reading={attach.reading} />
+            {attach.error && (
+              <p className="jk-attach-err" role="alert">
+                {attach.error}
+              </p>
+            )}
             <div className="jk-input">
+              <AttachButton
+                disabled={building || shortToFinish || uploading}
+                onFiles={(f) => void attach.add(f)}
+              />
               <textarea
                 aria-label="Tell Jack what to change"
                 rows={1}
@@ -915,16 +1018,26 @@ export function AppWorkspace({
                 placeholder={
                   building
                     ? 'Jack is working…'
-                    : shortToFinish
-                      ? 'Add credits to keep building'
-                      : 'Tell Jack what to change'
+                    : uploading
+                      ? 'Sending your pictures…'
+                      : shortToFinish
+                        ? 'Add credits to keep building'
+                        : attach.picks.length
+                          ? 'Where should it go? (e.g. the hero)'
+                          : 'Tell Jack what to change'
                 }
                 value={request}
                 onChange={(e) => setRequest(e.target.value)}
+                onPaste={(e) => {
+                  const files = imageFiles(e.clipboardData.files);
+                  if (!files.length) return;
+                  e.preventDefault();
+                  void attach.add(files);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
-                    if (!building && request.trim() && !shortForChange) void start();
+                    if (!building && (request.trim() || attach.picks.length) && !shortForChange) void start();
                   }
                 }}
               />
@@ -937,7 +1050,13 @@ export function AppWorkspace({
                   type="submit"
                   className="jk-send"
                   aria-label="Send"
-                  disabled={!request.trim() || shortForChange || shortToFinish}
+                  disabled={
+                    (!request.trim() && !attach.picks.length) ||
+                    shortForChange ||
+                    shortToFinish ||
+                    uploading ||
+                    attach.reading
+                  }
                 >
                   <Icon name="send" size={16} />
                 </button>
@@ -1006,31 +1125,61 @@ export function AppWorkspace({
                       </button>
                     </li>
                   ))}
+                  {(app.assets ?? []).map((a) => (
+                    <li key={a.path}>
+                      <button
+                        className="apw-file"
+                        aria-current={a.path === selected}
+                        title={a.name}
+                        onClick={() => select(a.path)}
+                      >
+                        <Icon name="image" size={14} />
+                        <span>{a.path}</span>
+                      </button>
+                    </li>
+                  ))}
                 </ul>
                 <div className="apw-editor">
                   <div className="apw-editor-bar">
-                    <span>{selected ? `${selected} · ${languageOf(selected)}` : 'No file open'}</span>
+                    <span>
+                      {selected
+                        ? `${selected} · ${picture ? 'Picture' : languageOf(selected)}`
+                        : 'No file open'}
+                    </span>
                     <span className="apw-editor-actions">
                       {dirty && (
                         <Button size="sm" variant="primary" onClick={() => void save()}>
                           Save
                         </Button>
                       )}
-                      {selected && !building && (
+                      {selected && !building && !picture && (
                         <Button size="sm" variant="ghost" icon="trash-2" onClick={() => void remove()}>
                           Delete
                         </Button>
                       )}
                     </span>
                   </div>
-                  <textarea
-                    className="apw-text"
-                    spellCheck={false}
-                    aria-label={selected ? `Code of ${selected}` : 'Code'}
-                    value={shown}
-                    readOnly={building || !selected}
-                    onChange={(e) => setDraft(e.target.value)}
-                  />
+                  {picture ? (
+                    <div className="apw-picture">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- the person's own picture */}
+                      <img src={pictures[picture.path]} alt={picture.name} />
+                      <p>
+                        {picture.name}
+                        {picture.width ? ` · ${picture.width}×${picture.height}` : ''} ·{' '}
+                        {Math.max(1, Math.round(picture.size / 1024))} KB. Ask Jack to use it anywhere, by its
+                        name or by attaching it again.
+                      </p>
+                    </div>
+                  ) : (
+                    <textarea
+                      className="apw-text"
+                      spellCheck={false}
+                      aria-label={selected ? `Code of ${selected}` : 'Code'}
+                      value={shown}
+                      readOnly={building || !selected}
+                      onChange={(e) => setDraft(e.target.value)}
+                    />
+                  )}
                 </div>
               </section>
             ) : (

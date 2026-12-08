@@ -1140,3 +1140,125 @@
     padding: 12px 16px;
   }
 }
+
+/* ── Pictures in the chat box ─────────────────────────── */
+.jk-input {
+  padding-left: 8px;
+}
+.jk-attach {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.jk-attach:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.jk-attach:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.jk-attach:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.jk-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.jk-picks li {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.jk-picks img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.jk-picks button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  cursor: pointer;
+}
+.jk-picks-wait {
+  display: grid;
+  place-items: center;
+  color: var(--ink-muted);
+}
+.jk-attach-err {
+  margin: 0 0 8px;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--warning, #f5a524);
+}
+.jk-compose[data-drop] .jk-input,
+.jk-box[data-drop] {
+  border-color: var(--ink);
+  border-style: dashed;
+}
+.jk-msg-pics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.jk-msg-pics img,
+.jk-msg-pic-wait {
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  object-fit: cover;
+  display: block;
+  background: var(--surface-hover);
+}
+
+/* An uploaded picture opened in the code view */
+.apw-picture {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  overflow: auto;
+}
+.apw-picture img {
+  max-width: 100%;
+  max-height: 70%;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.apw-picture p {
+  margin: 0;
+  max-width: 420px;
+  text-align: center;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--ink-muted);
+}

@@ -90,6 +90,7 @@ export function PlansView({
   current,
   offers,
   boughtAt,
+  monthUntil = null,
   mode,
   spendable,
   initialTab,
@@ -99,6 +100,8 @@ export function PlansView({
   current: PlanKey;
   offers: PlanOffer[];
   boughtAt: string | null;
+  /** A Personal month paid the old way: when it ends (it isn't Personal for life). */
+  monthUntil?: string | null;
   /** Stripe, the local stand-in, or off. */
   mode: 'live' | 'sample' | 'off';
   spendable: number;
@@ -149,14 +152,16 @@ export function PlansView({
     window.history.replaceState(null, '', next === 'business' ? '?tab=business' : pathname);
   };
 
-  const title =
-    current === 'plus'
+  const title = monthUntil
+    ? `Your Personal month ends on ${formatDay(monthUntil)}`
+    : current === 'plus'
       ? 'You have the top plan'
       : current === 'pro'
         ? 'You own Jack Personal'
         : 'Pay once. Keep it for life.';
-  const sub =
-    current === 'plus'
+  const sub = monthUntil
+    ? 'Keep Personal for good with one payment of $20, or get Plus. After that date you’re back on Free.'
+    : current === 'plus'
       ? 'Nothing more to unlock. When you run low, add credits: they roll over until you use them.'
       : current === 'pro'
         ? `${boughtAt ? `Bought on ${formatDay(boughtAt)}. ` : ''}Move up to Plus by paying only the difference.`
@@ -195,6 +200,8 @@ export function PlansView({
         >
           {PERSONAL.map((p, i) => {
             const isCurrent = p.key === current;
+            /** On a Personal month paid the old way: it ends, so this card offers it for life. */
+            const monthly = isCurrent && p.key === 'pro' && !!monthUntil;
             const below = RANK[p.key] < RANK[current];
             const offer = offers.find((o) => o.plan === p.key);
             const list = p.key === 'free' ? 0 : PLANS[p.key].cents;
@@ -211,7 +218,11 @@ export function PlansView({
               >
                 <div className="pl-name">
                   <h2 id={`pl-${p.key}`}>{PLAN_NAMES[p.key]}</h2>
-                  {isCurrent ? (
+                  {monthly ? (
+                    <Badge tone="neutral" icon="clock">
+                      Until {formatDay(monthUntil!)}
+                    </Badge>
+                  ) : isCurrent ? (
                     <Badge tone="success" icon="check">
                       {p.key === 'free' ? 'Current' : 'Yours for life'}
                     </Badge>
@@ -231,7 +242,7 @@ export function PlansView({
                       <>
                         <s>{usd(list)}</s> minus the {usd(list - offer.cents)} you paid
                       </>
-                    ) : isCurrent && boughtAt ? (
+                    ) : isCurrent && boughtAt && !monthly ? (
                       `paid on ${formatDay(boughtAt)}`
                     ) : (
                       'one-time payment'
@@ -239,11 +250,13 @@ export function PlansView({
                   </span>
                 </div>
                 <p className="pl-blurb">
-                  {offer?.upgrade
-                    ? `${n(offer.credits)} more credits, so you’ve had Plus’s full ${n(PLANS[offer.plan].credits)}.`
-                    : isCurrent && p.key !== 'free'
-                      ? `${n(spendable)} credits left. Top-ups roll over.`
-                      : p.blurb}
+                  {monthly
+                    ? `Your month ends on ${formatDay(monthUntil!)}. Pay once to keep it for good, with 2,000 credits.`
+                    : offer?.upgrade
+                      ? `${n(offer.credits)} more credits, so you’ve had Plus’s full ${n(PLANS[offer.plan].credits)}.`
+                      : isCurrent && p.key !== 'free'
+                        ? `${n(spendable)} credits left. Top-ups roll over.`
+                        : p.blurb}
                 </p>
 
                 {offer ? (
@@ -253,9 +266,11 @@ export function PlansView({
                     disabled={mode === 'off'}
                     onClick={() => setConfirm(offer)}
                   >
-                    {offer.upgrade
-                      ? `Upgrade to ${p.key === 'plus' ? 'Plus' : 'Personal'} for ${usd(offer.cents)}`
-                      : `Get ${p.key === 'plus' ? 'Plus' : 'Personal'} for ${usd(offer.cents)}`}
+                    {monthly
+                      ? `Keep Personal for life for ${usd(offer.cents)}`
+                      : offer.upgrade
+                        ? `Upgrade to ${p.key === 'plus' ? 'Plus' : 'Personal'} for ${usd(offer.cents)}`
+                        : `Get ${p.key === 'plus' ? 'Plus' : 'Personal'} for ${usd(offer.cents)}`}
                   </Button>
                 ) : isCurrent ? (
                   <Button className="pl-cta" disabled>

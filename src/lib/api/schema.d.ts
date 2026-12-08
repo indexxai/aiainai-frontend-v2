@@ -2466,7 +2466,7 @@ export interface components {
             periodStart: string;
             /** @description When plan credits reset */
             periodEnd: string;
-            /** @description Always null now: paid plans are bought once and kept for life */
+            /** @description A Personal month paid the old way ends at this moment; null for plans bought for life */
             paidUntil: string | null;
             /** @description When the paid plan was bought */
             boughtAt: string | null;

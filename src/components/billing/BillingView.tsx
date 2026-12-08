@@ -174,16 +174,24 @@ export function BillingView({
             <h2 id="bl-plan" className="bl-ov">
               Plan
             </h2>
-            <Badge tone="success">{plan.key === 'free' ? 'Active' : 'Yours for life'}</Badge>
+            {plan.paidUntil ? (
+              <Badge tone="neutral" icon="clock">
+                Until {formatDay(plan.paidUntil)}
+              </Badge>
+            ) : (
+              <Badge tone="success">{plan.key === 'free' ? 'Active' : 'Yours for life'}</Badge>
+            )}
           </div>
           <div>
             <div className="bl-plan-name">{plan.label}</div>
             <div className="bl-muted">
               {plan.key === 'free'
                 ? 'No charge'
-                : plan.boughtAt
-                  ? `Paid once on ${formatDay(plan.boughtAt)}`
-                  : 'Paid once'}
+                : plan.paidUntil
+                  ? `Paid for one month · ends ${formatDay(plan.paidUntil)}`
+                  : plan.boughtAt
+                    ? `Paid once on ${formatDay(plan.boughtAt)}`
+                    : 'Paid once'}
               {' · '}
               {n(plan.monthlyCredits)} free credits every month
             </div>
@@ -191,14 +199,18 @@ export function BillingView({
           <div className="bl-muted sm">
             {plan.key === 'free'
               ? `Monthly credits renew on ${reset}`
-              : 'Nothing renews, so there’s nothing to cancel.'}
+              : plan.paidUntil
+                ? 'After that you’re back on Free. Keep Personal for life with one payment of $20.'
+                : 'Nothing renews, so there’s nothing to cancel.'}
           </div>
           <div className="bl-card-btns">
             {upgrade ? (
               <Link href="/settings/billing/plans" className="as-btn secondary sm">
-                {upgrade.upgrade
-                  ? `Upgrade to ${upgrade.label.replace('Jack ', '')} for ${usd(upgrade.cents)}`
-                  : 'Get a plan'}
+                {plan.paidUntil && upgrade.plan === 'pro'
+                  ? `Keep Personal for life for ${usd(upgrade.cents)}`
+                  : upgrade.upgrade
+                    ? `Upgrade to ${upgrade.label.replace('Jack ', '')} for ${usd(upgrade.cents)}`
+                    : 'Get a plan'}
               </Link>
             ) : (
               <Link href="/settings/billing/plans" className="as-btn ghost sm">

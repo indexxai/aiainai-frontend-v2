@@ -20,6 +20,7 @@ export default async function PlansPage({
       current={s.plan.key}
       offers={s.offers}
       boughtAt={s.plan.boughtAt}
+      monthUntil={s.plan.paidUntil}
       mode={s.payments}
       spendable={s.credits.spendable}
       initialTab={tab === 'business' ? 'business' : 'personal'}

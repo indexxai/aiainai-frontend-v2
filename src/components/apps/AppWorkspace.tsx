@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
-import { buildApp, type AppData } from '@/lib/apps/build';
+import { buildApp, followBuild, type AppData } from '@/lib/apps/build';
 import { KINDS, kindOf } from '@/lib/apps/kinds';
 import { buildPreview, languageOf, resolvePage, sortPaths } from '@/lib/apps/preview';
 import { guideFor, type Stage } from '@/lib/apps/guide';
@@ -68,6 +68,8 @@ export function AppWorkspace({
   const [done, setDone] = useState<Record<string, string>>(() => toMap(initial.files));
   const [selected, setSelected] = useState(initial.files[0]?.path ?? '');
   const [writing, setWriting] = useState<string | null>(null);
+  /** The file being written is being edited in place (only its changed parts are sent). */
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   // The idea typed on the home page is still there if the plan could not be made (e.g. no credits).
   const [request, setRequest] = useState(() => (initial.files.length ? '' : recallIdea(initial.id)));
@@ -91,6 +93,12 @@ export function AppWorkspace({
   const [device, setDevice] = useState<Device>('desktop');
   const [reload, setReload] = useState(0);
   const abort = useRef<AbortController | null>(null);
+  /** Following a build with check-ins (its stream was cut, or the page opened mid-build). */
+  const following = useRef(false);
+  /** What Jack is doing now, in plain words ("Checking every page…"). */
+  const [step, setStep] = useState('');
+  /** When the build being followed started (after a reload the clock carries on from there). */
+  const [since, setSince] = useState<number | null>(null);
   const building = live?.running ?? false;
   const stage: Stage = building
     ? 'building'
@@ -167,13 +175,20 @@ export function AppWorkspace({
     let touched = false;
     const ctrl = new AbortController();
     abort.current = ctrl;
+    setStep('');
     const outcome = await buildApp(app.id, opts.resume ? { resume: true } : { request: text }, ctrl.signal, {
+      onStep: setStep,
       onNote: (t) => {
         said += t;
         setLive((s) => s && { ...s, note: s.note + t });
       },
+      onFileEdit: (p) => {
+        setWriting(p);
+        setEditing(true);
+      },
       onFileStart: (p) => {
         setWriting(p);
+        setEditing(false);
         setSelected(p);
         setTab('code');
         setFiles((f) => ({ ...f, [p]: '' }));
@@ -196,9 +211,16 @@ export function AppWorkspace({
       },
       onFileSkipped: (p, reason) => setError(`${p} was skipped: ${reason}`),
     });
+    // The stream was cut (proxies end long requests) or went silent: Jack is still building on the
+    // server, so carry on following it with short check-ins. No reload needed.
+    if (outcome.kind === 'lost') {
+      await followAlong(ctrl, { said, given, text, resume: !!opts.resume });
+      return;
+    }
     abort.current = null;
     setWriting(null);
     setLive(null);
+    setStep('');
     const noCredits = outcome.kind === 'error' && outcome.code === 'insufficient_credits';
     if (!touched && !noCredits)
       setReply(said.trim() || 'Jack did not change any files. Try describing the app in a bit more detail.');
@@ -282,28 +304,102 @@ export function AppWorkspace({
     setDone(toMap(data.files));
   };
 
+  /**
+   * Follows a build with short check-ins until it ends: when the stream was cut, or when the page
+   * opens (or reloads) while Jack is still building. Shows what is being written as it goes, and the
+   * result at the end, just like the stream.
+   */
+  const followAlong = async (
+    ctrl: AbortController,
+    from: { said?: string; given?: string; text?: string; resume?: boolean } = {},
+  ) => {
+    abort.current = ctrl;
+    following.current = true;
+    let seen: string | null = null;
+    let writingNow: string | null = null;
+    const last = await followBuild(app.id, ctrl.signal, async (s) => {
+      const p = s.progress;
+      if (p) {
+        setSince(new Date(p.startedAt).getTime());
+        if (p.step) setStep(p.step);
+        if (p.note) setLive((l) => l && { ...l, note: p.note });
+        if (p.path) {
+          const path = p.path;
+          // Same file as the stream was writing: keep whichever copy is further along.
+          setFiles((f) => ({
+            ...f,
+            [path]: path === writingNow && (f[path]?.length ?? 0) > p.text.length ? f[path]! : p.text,
+          }));
+          if (path !== writingNow) {
+            setSelected(path);
+            setTab('code');
+          }
+        }
+        writingNow = p.path;
+        setWriting(p.path);
+      }
+      // A file was saved since the last look: get the app to show it (the preview uses saved files).
+      const key = s.files.map((f) => `${f.path}:${f.size}`).join('|');
+      if (seen !== null && key !== seen && s.status === 'building') {
+        const { data } = await api.GET('/api/apps/{id}', { params: { path: { id: app.id } } });
+        if (data) {
+          const saved = toMap(data.files);
+          setDone(saved);
+          setFiles((f) => ({
+            ...saved,
+            ...(writingNow && f[writingNow] !== undefined ? { [writingNow]: f[writingNow]! } : {}),
+          }));
+          const before = new Set((seen ?? '').split('|'));
+          const changed = s.files.filter((f) => !before.has(`${f.path}:${f.size}`)).map((f) => f.path);
+          setLive((l) => l && { ...l, changed: [...new Set([...l.changed, ...changed])] });
+        }
+      }
+      seen = key;
+    });
+    following.current = false;
+    if (ctrl.signal.aborted) return; // the page closed
+    abort.current = null;
+    const { data } = await api.GET('/api/apps/{id}', { params: { path: { id: app.id } } });
+    setWriting(null);
+    setLive(null);
+    setStep('');
+    setResumed(false);
+    if (!data) {
+      setError('We couldn’t reach Jack. Your finished files are saved; open this page again in a moment.');
+      return;
+    }
+    setApp(data);
+    setFiles(toMap(data.files));
+    setDone(toMap(data.files));
+    setSelected((x) => (data.files.some((f) => f.path === x) ? x : (data.files[0]?.path ?? '')));
+    if (!last && data.status === 'building') {
+      setError('Jack stopped answering on this build. Finished files are saved; ask again to carry on.');
+      return;
+    }
+    const noCredits = data.status === 'paused';
+    if (noCredits) {
+      if (data.files.length) setTab('preview');
+    } else if (data.status === 'failed' || data.status === 'stopped') {
+      if (data.error) setError(data.error);
+    } else if (data.files.length) setTab('preview');
+    const step = data.steps.at(-1);
+    if (from.text !== undefined && data.status === 'ready' && !step && !from.resume)
+      setReply(
+        from.said?.trim() || 'Jack did not change any files. Try describing the app in a bit more detail.',
+      );
+    void credits.refresh();
+    router.refresh(); // the sidebar's credits
+  };
+
+  // Opened (or reloaded) while Jack is still building: follow it to the end.
   useEffect(() => {
     if (!resumed) return;
-    let gone = false;
-    const tick = async () => {
-      const { data } = await api.GET('/api/apps/{id}', { params: { path: { id: app.id } } });
-      if (gone || !data) return;
-      setFiles(toMap(data.files));
-      setDone(toMap(data.files));
-      if (stillBuilding(data)) return;
-      setResumed(false);
-      setLive(null);
-      setApp(data);
-      setSelected((s) => (data.files.some((f) => f.path === s) ? s : (data.files[0]?.path ?? '')));
-      if (data.files.length) setTab('preview');
-      if (data.status === 'failed' && data.error) setError(data.error);
-    };
-    const timer = setInterval(() => void tick(), 1500);
-    return () => {
-      gone = true;
-      clearInterval(timer);
-    };
-  }, [resumed, app.id]);
+    const ctrl = new AbortController();
+    void followAlong(ctrl);
+    return () => ctrl.abort();
+    // Only when the page opens on a running build.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The first plan failed on the home page (e.g. the model did not answer): say why, once.
   useEffect(() => {
@@ -312,7 +408,8 @@ export function AppWorkspace({
   }, [app.id]);
 
   const stop = async () => {
-    abort.current?.abort();
+    // Following with check-ins: keep following, so the page shows the build stopping.
+    if (!following.current) abort.current?.abort();
     await api.POST('/api/apps/{id}/stop', { params: { path: { id: app.id } } });
   };
 
@@ -660,8 +757,9 @@ export function AppWorkspace({
                     {s.running ? (
                       <p>
                         <Icon name="loader-circle" size={14} className="as-spin" />{' '}
-                        {writing ? `Writing ${writing}…` : 'Working on it…'}
-                        <BuildClock size={writing ? (files[writing]?.length ?? 0) : 0} />
+                        {step ? <span className="jk-step">{step} · </span> : null}
+                        {writing ? `${editing ? 'Editing' : 'Writing'} ${writing}…` : 'Working on it…'}
+                        <BuildClock size={writing ? (files[writing]?.length ?? 0) : 0} since={since} />
                       </p>
                     ) : i === 0 && brief ? (
                       <>
@@ -962,9 +1060,10 @@ const toMap = (files: { path: string; content: string }[]) =>
  * How long this build has been running and how much of the current file is written, so a big site
  * that takes a few minutes never looks frozen. Mounted while a build runs, so it starts at zero.
  */
-function BuildClock({ size }: { size: number }) {
-  const [start] = useState(() => Date.now());
-  const [now, setNow] = useState(start);
+function BuildClock({ size, since }: { size: number; since?: number | null }) {
+  const [mounted] = useState(() => Date.now());
+  const start = since && since < mounted ? since : mounted;
+  const [now, setNow] = useState(mounted);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);

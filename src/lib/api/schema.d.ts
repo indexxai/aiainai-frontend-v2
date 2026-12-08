@@ -1183,6 +1183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A light check-in on a build: what Jack is writing now, and which files are saved
+         * @description For following a build with short requests: the page uses it when the build stream is cut (proxies end long requests), and when it opens an app that is still building.
+         */
+        get: operations["AppsController_progress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps/{id}/files": {
         parameters: {
             query?: never;
@@ -1266,7 +1286,7 @@ export interface paths {
         put?: never;
         /**
          * Ask Jack to build or change the app, streamed file by file
-         * @description text/event-stream: `model` → `note` {text} → `file-start` {path} → `file-delta` {path,text}… → `file-end` {path,content} (saved) | `file-removed` {path} … → `done` | `error` {app}. Building goes on if the page closes. Stop with `POST /api/apps/{id}/stop`: finished files are kept.
+         * @description text/event-stream: `step` {text} → `model` → `note` {text} → `file-start` {path} → `file-delta` {path,text}… → `file-end` {path,content} (saved) | `file-removed` {path} … → `done` | `error` {app}. Building goes on if the page closes or the stream is cut; follow it with `GET /api/apps/{id}/progress`. Stop with `POST /api/apps/{id}/stop`: finished files are kept.
          */
         post: operations["AppsController_build"];
         delete?: never;
@@ -2737,6 +2757,19 @@ export interface components {
             /** @description What is left, in plain words */
             what: string[];
         };
+        AppProgressDto: {
+            /** @example Building the whole website */
+            step: string;
+            /** @description The file being written */
+            path: string | null;
+            /** @description What is written of that file so far */
+            text: string;
+            /** @description What Jack said about this step */
+            note: string;
+            startedAt: string;
+            /** @description When this was saved (about every 2 seconds while writing) */
+            at: string;
+        };
         AppDto: {
             id: string;
             name: string;
@@ -2754,6 +2787,21 @@ export interface components {
             brief: components["schemas"]["BriefDto"] | null;
             /** @description Paused: what is left to build */
             pending: components["schemas"]["AppPendingDto"] | null;
+            /** @description While building: what Jack is doing now */
+            progress: components["schemas"]["AppProgressDto"] | null;
+        };
+        AppFileSizeDto: {
+            path: string;
+            size: number;
+        };
+        AppBuildStateDto: {
+            /** @enum {string} */
+            status: "idle" | "building" | "ready" | "stopped" | "failed" | "paused";
+            error: string | null;
+            progress: components["schemas"]["AppProgressDto"] | null;
+            /** @description Saved files (fetch the app when these change) */
+            files: components["schemas"]["AppFileSizeDto"][];
+            updatedAt: string;
         };
         SaveAppFileDto: {
             /** @example app.js */
@@ -5673,6 +5721,43 @@ export interface operations {
                 content?: never;
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    AppsController_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppBuildStateDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

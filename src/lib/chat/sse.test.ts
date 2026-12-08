@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readSse } from './sse';
+import { SseIdleError, readSse } from './sse';
 
 const stream = (chunks: string[]) =>
   new ReadableStream<Uint8Array>({
@@ -34,5 +34,22 @@ describe('readSse', () => {
       { event: 'a', data: '1' },
       { event: 'b', data: '2' },
     ]);
+  });
+
+  it('gives up on a stream that goes silent (a proxy holding or dropping it without closing)', async () => {
+    const enc = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(enc.encode('event: a\ndata: 1\n\n'));
+        // …and then nothing, ever.
+      },
+    });
+    const out: string[] = [];
+    await expect(
+      (async () => {
+        for await (const m of readSse(body, { idleMs: 50 })) out.push(m.data);
+      })(),
+    ).rejects.toBeInstanceOf(SseIdleError);
+    expect(out).toEqual(['1']);
   });
 });

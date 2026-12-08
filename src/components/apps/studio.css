@@ -1091,3 +1091,8 @@
 .cr-opt .jk-pill:not(.jk-pill-main) {
   border: 1px solid var(--line-strong);
 }
+
+/* What Jack is doing now ("Checking every page and fixing what's off · Writing index.html…") */
+.jk-step {
+  color: var(--ink-muted);
+}

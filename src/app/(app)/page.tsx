@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 import { CreditsBanner } from '@/components/billing/CreditsBanner';
+import { PlanReminder } from '@/components/billing/PlanReminder';
+import { planReminder } from '@/components/billing/reminder';
 import { JackHome } from '@/components/jack/JackHome';
 import { getHome, getMe, getModelMenu } from '@/lib/session';
 
@@ -14,7 +16,19 @@ export default async function HomePage() {
       menu={menu}
       home={home}
       business={space === 'business' ? (me.space.business ?? null) : null}
-      banner={<CreditsBanner credits={me.credits} plan={me.workspace.plan} className="jack-banner" />}
+      banner={
+        // A plan about to end (or just ended) comes first: it decides the credits too.
+        planReminder(me.workspace.plan, me.workspace.paidUntil, me.workspace.endedPlan) ? (
+          <PlanReminder
+            plan={me.workspace.plan}
+            paidUntil={me.workspace.paidUntil}
+            ended={me.workspace.endedPlan}
+            className="jack-banner"
+          />
+        ) : (
+          <CreditsBanner credits={me.credits} plan={me.workspace.plan} className="jack-banner" />
+        )
+      }
     />
   );
 }

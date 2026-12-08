@@ -252,7 +252,7 @@ export type Plan = {
   name: string;
   price: string;
   per?: string;
-  lines: [string, string];
+  lines: string[];
   cta: { href: string; label: string };
   main?: boolean;
   face?: Space;

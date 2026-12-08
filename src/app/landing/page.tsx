@@ -88,7 +88,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'Is it a subscription?',
-    'No. You pay once and keep your plan for life. Top up credits whenever you need more.',
+    'No. You pay for a month or a year at a time and nothing renews by itself; Jack reminds you before your plan ends. Top up credits whenever you need more.',
   ],
   ['What if I run out of credit?', 'Jack pauses and shows a one-tap top-up. Nothing is charged without you.'],
 ];
@@ -391,21 +391,25 @@ export default function LandingPage() {
 
         <section id="pricing" className="ml-sec" aria-labelledby="ml-pricing">
           <H2 id="ml-pricing" muted="Every AI.">
-            Pay once.
+            By the month or the year.
           </H2>
           <Plans
             plans={[
               {
                 name: 'Free',
                 price: '$0',
-                lines: ['100 credits every month', 'Try every feature'],
+                lines: ['100 credits every month', 'Try every feature', 'No card needed'],
                 cta: { href: '/signup', label: 'Start free' },
               },
               {
                 name: 'Personal',
                 price: '$20',
-                per: 'once',
-                lines: ['2,000 credits included', 'Browser, Wallet and apps. Yours for life'],
+                per: 'a month',
+                lines: [
+                  '2,000 credits every month',
+                  'Browser, Wallet and apps',
+                  'Or $200 a year: 2 months free',
+                ],
                 cta: { href: BUY_PRO, label: 'Get Personal' },
                 main: true,
                 face: 'personal',
@@ -413,8 +417,12 @@ export default function LandingPage() {
               {
                 name: 'Plus',
                 price: '$50',
-                per: 'once',
-                lines: ['7,500 credits included', 'Everything in Personal. Yours for life'],
+                per: 'a month',
+                lines: [
+                  '7,500 credits every month',
+                  'Everything in Personal',
+                  'Or $500 a year: 2 months free',
+                ],
                 cta: { href: BUY_PLUS, label: 'Get Plus' },
               },
             ]}

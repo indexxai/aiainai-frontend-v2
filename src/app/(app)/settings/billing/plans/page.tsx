@@ -8,9 +8,9 @@ export const metadata: Metadata = { title: 'Plans' };
 export default async function PlansPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; checkout?: string; buy?: string }>;
+  searchParams: Promise<{ tab?: string; checkout?: string; buy?: string; every?: string }>;
 }) {
-  const { tab, checkout, buy } = await searchParams;
+  const { tab, checkout, buy, every } = await searchParams;
   const cookie = (await cookies()).toString();
   const summary = await serverApi().GET('/api/billing/summary', { headers: { cookie }, cache: 'no-store' });
   if (!summary.data) throw new Error('Could not load billing');
@@ -19,13 +19,18 @@ export default async function PlansPage({
     <PlansView
       current={s.plan.key}
       offers={s.offers}
-      boughtAt={s.plan.boughtAt}
-      monthUntil={s.plan.paidUntil}
+      paidUntil={s.plan.paidUntil}
+      interval={s.plan.interval}
+      ended={s.plan.ended}
       mode={s.payments}
       spendable={s.credits.spendable}
       initialTab={tab === 'business' ? 'business' : 'personal'}
       cancelled={checkout === 'cancelled'}
-      buy={buy === 'pro' || buy === 'plus' ? buy : undefined}
+      buy={
+        buy === 'pro' || buy === 'plus'
+          ? { plan: buy, interval: every === 'year' ? 'year' : 'month' }
+          : undefined
+      }
     />
   );
 }

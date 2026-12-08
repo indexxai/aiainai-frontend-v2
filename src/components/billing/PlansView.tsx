@@ -6,13 +6,23 @@ import { Badge, Banner, Button, Icon, Tabs, cx, type IconName } from '@/ui';
 import { formatDay } from '@/lib/credits';
 import { useShellCrumbs } from '@/components/shell/crumbs';
 import { BuyPlanDialog } from './BuyPlanDialog';
-import { PACKS, PLAN_NAMES, PLANS, usd, type PaidPlan, type PlanKey } from './checkout';
+import {
+  PACKS,
+  PLAN_NAMES,
+  PLANS,
+  REMIND_DAYS,
+  daysLeft,
+  usd,
+  type Interval,
+  type PaidPlan,
+  type PlanKey,
+  type PlanOffer,
+} from './checkout';
 import './plans.css';
 
 type Tab = 'personal' | 'business';
 
-export type { PlanOffer } from './BuyPlanDialog';
-import type { PlanOffer } from './BuyPlanDialog';
+export type { PlanOffer } from './checkout';
 
 const n = (x: number) => x.toLocaleString('en-US');
 const RANK: Record<PlanKey, number> = { free: 0, pro: 1, plus: 2 };
@@ -36,23 +46,23 @@ const PERSONAL: Array<{
   {
     key: 'pro',
     main: true,
-    blurb: 'Every AI, Jack’s browser, Wallet and apps. Yours for life.',
+    blurb: 'Every AI, Jack’s browser, Wallet and apps.',
     features: [
-      ['zap', '2,000 credits included, once'],
+      ['zap', '2,000 credits every month'],
       ['brain', 'Every model, incl. GPT, Claude Opus and Gemini Pro'],
       ['globe', 'Jack’s browser, Wallet and apps'],
       ['hard-drive', '20 GB of storage'],
-      ['circle-check', 'No renewals. The plan never runs out'],
+      ['circle-check', 'Pay by the month or the year. Nothing renews by itself'],
     ],
   },
   {
     key: 'plus',
-    blurb: 'For people who rely on Jack all day. Yours for life.',
+    blurb: 'For people who rely on Jack all day.',
     features: [
-      ['zap', '7,500 credits included, once'],
+      ['zap', '7,500 credits every month'],
       ['check', 'Everything in Personal'],
       ['star', 'The most credits for each dollar'],
-      ['circle-check', 'No renewals. The plan never runs out'],
+      ['circle-check', 'Pay by the month or the year. Nothing renews by itself'],
     ],
   },
 ];
@@ -85,12 +95,16 @@ const BUSINESS = [
   },
 ];
 
-/** "Plans": Free, Personal and Plus, bought once and kept for life; an upgrade pays the difference. */
+/**
+ * "Plans": Free, Personal and Plus, paid for a month or a year at a time (nothing renews by
+ * itself). Paying again adds time; Personal → Plus pays the difference for the time left.
+ */
 export function PlansView({
   current,
   offers,
-  boughtAt,
-  monthUntil = null,
+  paidUntil,
+  interval,
+  ended,
   mode,
   spendable,
   initialTab,
@@ -99,17 +113,19 @@ export function PlansView({
 }: {
   current: PlanKey;
   offers: PlanOffer[];
-  boughtAt: string | null;
-  /** A Personal month paid the old way: when it ends (it isn't Personal for life). */
-  monthUntil?: string | null;
+  /** The paid plan runs until here (null: Free, or given by hand). */
+  paidUntil: string | null;
+  interval: Interval | null;
+  /** A paid plan that ran out recently. */
+  ended: { plan: PaidPlan; at: string } | null;
   /** Stripe, the local stand-in, or off. */
   mode: 'live' | 'sample' | 'off';
   spendable: number;
   initialTab: Tab;
   /** Came back from Stripe without paying. */
   cancelled?: boolean;
-  /** Open "Get …" for this plan straight away (after signing up from the pricing page). */
-  buy?: PaidPlan;
+  /** Open "Get …" for this straight away (after signing up from the pricing page). */
+  buy?: { plan: PaidPlan; interval: Interval };
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -123,17 +139,22 @@ export function PlansView({
     back: '/settings/billing',
   });
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [every, setEvery] = useState<Interval>(buy?.interval ?? interval ?? 'month');
+  const offerFor = (plan: PaidPlan, i: Interval) =>
+    offers.find((o) => o.plan === plan && o.kind === 'upgrade') ??
+    offers.find((o) => o.plan === plan && o.interval === i) ??
+    null;
   // Here to buy (from the pricing page): open "Get …" straight away.
   const [confirm, setConfirm] = useState<PlanOffer | null>(() =>
-    buy && mode !== 'off' ? (offers.find((o) => o.plan === buy) ?? null) : null,
+    buy && mode !== 'off' ? offerFor(buy.plan, buy.interval) : null,
   );
   const [message, setMessage] = useState<{ tone: 'neutral' | 'warning' | 'success'; text: string } | null>(
     cancelled
       ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' }
-      : buy && !offers.some((o) => o.plan === buy)
+      : buy && !offerFor(buy.plan, buy.interval)
         ? {
             tone: 'neutral',
-            text: `You already have ${PLAN_NAMES[current]}, which includes ${PLAN_NAMES[buy]}.`,
+            text: `You’re on ${PLAN_NAMES[current]}, which includes ${PLAN_NAMES[buy.plan]}.`,
           }
         : mode === 'off'
           ? { tone: 'warning', text: 'Payments are paused for a moment. Please try again later.' }
@@ -152,20 +173,27 @@ export function PlansView({
     window.history.replaceState(null, '', next === 'business' ? '?tab=business' : pathname);
   };
 
-  const title = monthUntil
-    ? `Your Personal month ends on ${formatDay(monthUntil)}`
-    : current === 'plus'
-      ? 'You have the top plan'
-      : current === 'pro'
-        ? 'You own Jack Personal'
-        : 'Pay once. Keep it for life.';
-  const sub = monthUntil
-    ? 'Keep Personal for good with one payment of $20, or get Plus. After that date you’re back on Free.'
-    : current === 'plus'
-      ? 'Nothing more to unlock. When you run low, add credits: they roll over until you use them.'
-      : current === 'pro'
-        ? `${boughtAt ? `Bought on ${formatDay(boughtAt)}. ` : ''}Move up to Plus by paying only the difference.`
-        : 'No subscription and no monthly charge. Each plan comes with credits, and you can top up any time.';
+  const paid = current !== 'free';
+  const left = paidUntil ? daysLeft(paidUntil) : null;
+  const soon = left !== null && left <= REMIND_DAYS;
+  const title =
+    ended && !paid
+      ? `Your ${PLAN_NAMES[ended.plan]} plan ended on ${formatDay(ended.at)}`
+      : paid && paidUntil
+        ? soon
+          ? `Your ${PLAN_NAMES[current]} plan ends ${left === 0 ? 'today' : left === 1 ? 'tomorrow' : `in ${left} days`}`
+          : `You’re on ${PLAN_NAMES[current]} until ${formatDay(paidUntil)}`
+        : paid
+          ? `You’re on ${PLAN_NAMES[current]}`
+          : 'Pay for a month or a year';
+  const sub =
+    ended && !paid
+      ? 'Pay for a month or a year to get it back. Credits you bought are still yours.'
+      : paid && paidUntil
+        ? `Nothing renews by itself. Add a month or a year before ${formatDay(paidUntil)} to keep it${current === 'pro' ? ', or move up to Plus for the time left' : ''}.`
+        : paid
+          ? 'Your plan was set up by our team. When you run low, add credits.'
+          : 'One payment each time: no subscription to cancel and no surprise charges. We remind you before it ends.';
 
   return (
     <div className="pl">
@@ -191,109 +219,119 @@ export function PlansView({
       />
 
       {tab === 'personal' ? (
-        <div
-          key="personal"
-          role="tabpanel"
-          aria-label="Personal plans"
-          className="pl-cards"
-          style={{ ['--n' as string]: 3 }}
-        >
-          {PERSONAL.map((p, i) => {
-            const isCurrent = p.key === current;
-            /** On a Personal month paid the old way: it ends, so this card offers it for life. */
-            const monthly = isCurrent && p.key === 'pro' && !!monthUntil;
-            const below = RANK[p.key] < RANK[current];
-            const offer = offers.find((o) => o.plan === p.key);
-            const list = p.key === 'free' ? 0 : PLANS[p.key].cents;
-            return (
-              <section
-                key={p.key}
-                className={cx(
-                  'pl-card',
-                  (offer ? p.main || offer.upgrade : isCurrent) && 'main',
-                  isCurrent && 'current',
-                )}
-                style={{ ['--i' as string]: i }}
-                aria-labelledby={`pl-${p.key}`}
+        <>
+          <div className="pl-every" role="radiogroup" aria-label="Pay for">
+            {(['month', 'year'] as const).map((i) => (
+              <button
+                key={i}
+                type="button"
+                role="radio"
+                aria-checked={every === i}
+                className={cx('pl-every-opt', every === i && 'on')}
+                onClick={() => setEvery(i)}
               >
-                <div className="pl-name">
-                  <h2 id={`pl-${p.key}`}>{PLAN_NAMES[p.key]}</h2>
-                  {monthly ? (
-                    <Badge tone="neutral" icon="clock">
-                      Until {formatDay(monthUntil!)}
-                    </Badge>
-                  ) : isCurrent ? (
-                    <Badge tone="success" icon="check">
-                      {p.key === 'free' ? 'Current' : 'Yours for life'}
-                    </Badge>
-                  ) : offer?.upgrade ? (
-                    <Badge icon={false}>Upgrade</Badge>
-                  ) : p.main && current === 'free' ? (
-                    <Badge icon={false}>Recommended</Badge>
-                  ) : null}
-                </div>
+                {i === 'month' ? 'Monthly' : 'Yearly'}
+                {i === 'year' && <span className="pl-save">2 months free</span>}
+              </button>
+            ))}
+          </div>
+          <div
+            key="personal"
+            role="tabpanel"
+            aria-label="Personal plans"
+            className="pl-cards"
+            style={{ ['--n' as string]: 3 }}
+          >
+            {PERSONAL.map((p, i) => {
+              const isCurrent = p.key === current;
+              const below = RANK[p.key] < RANK[current];
+              const offer = p.key === 'free' ? null : offerFor(p.key, every);
+              const up = offer?.kind === 'upgrade';
+              const price = p.key === 'free' ? 0 : PLANS[p.key][every];
+              return (
+                <section
+                  key={p.key}
+                  className={cx(
+                    'pl-card',
+                    (paid ? isCurrent || up : p.main) && 'main',
+                    isCurrent && 'current',
+                  )}
+                  style={{ ['--i' as string]: i }}
+                  aria-labelledby={`pl-${p.key}`}
+                >
+                  <div className="pl-name">
+                    <h2 id={`pl-${p.key}`}>{PLAN_NAMES[p.key]}</h2>
+                    {isCurrent && paidUntil ? (
+                      <Badge tone={soon ? 'warning' : 'success'} icon={soon ? 'clock' : 'check'}>
+                        Until {formatDay(paidUntil)}
+                      </Badge>
+                    ) : isCurrent ? (
+                      <Badge tone="success" icon="check">
+                        Current
+                      </Badge>
+                    ) : up ? (
+                      <Badge icon={false}>Upgrade</Badge>
+                    ) : p.main && !paid ? (
+                      <Badge icon={false}>Recommended</Badge>
+                    ) : null}
+                  </div>
 
-                <div className="pl-price">
-                  <b>{offer ? usd(offer.cents) : usd(list)}</b>
-                  <span>
-                    {p.key === 'free' ? (
-                      'forever'
-                    ) : offer?.upgrade ? (
-                      <>
-                        <s>{usd(list)}</s> minus the {usd(list - offer.cents)} you paid
-                      </>
-                    ) : isCurrent && boughtAt && !monthly ? (
-                      `paid on ${formatDay(boughtAt)}`
-                    ) : (
-                      'one-time payment'
-                    )}
-                  </span>
-                </div>
-                <p className="pl-blurb">
-                  {monthly
-                    ? `Your month ends on ${formatDay(monthUntil!)}. Pay once to keep it for good, with 2,000 credits.`
-                    : offer?.upgrade
-                      ? `${n(offer.credits)} more credits, so you’ve had Plus’s full ${n(PLANS[offer.plan].credits)}.`
+                  <div className="pl-price">
+                    <b>{up ? usd(offer!.cents) : usd(price)}</b>
+                    <span>
+                      {p.key === 'free'
+                        ? 'forever'
+                        : up
+                          ? `for the ${daysLeft(offer!.until)} days left`
+                          : every === 'year'
+                            ? `a year · ${usd(Math.round(price / 12))} a month`
+                            : 'a month'}
+                    </span>
+                  </div>
+                  <p className="pl-blurb">
+                    {up
+                      ? `The difference for the time left on Personal. ${n(offer!.credits)} more credits now; then ${usd(PLANS.plus.month)} a month or ${usd(PLANS.plus.year)} a year.`
                       : isCurrent && p.key !== 'free'
-                        ? `${n(spendable)} credits left. Top-ups roll over.`
+                        ? `${n(spendable)} credits left. ${n(PLANS[p.key as PaidPlan].credits)} more on your next monthly refill.`
                         : p.blurb}
-                </p>
+                  </p>
 
-                {offer ? (
-                  <Button
-                    className="pl-cta"
-                    variant={p.main || offer.upgrade ? 'primary' : 'secondary'}
-                    disabled={mode === 'off'}
-                    onClick={() => setConfirm(offer)}
-                  >
-                    {monthly
-                      ? `Keep Personal for life for ${usd(offer.cents)}`
-                      : offer.upgrade
-                        ? `Upgrade to ${p.key === 'plus' ? 'Plus' : 'Personal'} for ${usd(offer.cents)}`
-                        : `Get ${p.key === 'plus' ? 'Plus' : 'Personal'} for ${usd(offer.cents)}`}
-                  </Button>
-                ) : isCurrent ? (
-                  <Button className="pl-cta" disabled>
-                    Your current plan
-                  </Button>
-                ) : (
-                  <Button className="pl-cta" variant="ghost" disabled>
-                    {below ? 'Included in your plan' : 'Not available'}
-                  </Button>
-                )}
+                  {offer ? (
+                    <Button
+                      className="pl-cta"
+                      variant={(paid ? isCurrent || up : p.main) ? 'primary' : 'secondary'}
+                      disabled={mode === 'off'}
+                      onClick={() => setConfirm(offer)}
+                    >
+                      {up
+                        ? `Upgrade to Plus for ${usd(offer.cents)}`
+                        : offer.kind === 'renew'
+                          ? `Add a ${every} for ${usd(offer.cents)}`
+                          : `Get ${PLANS[offer.plan].short} for ${usd(offer.cents)}`}
+                    </Button>
+                  ) : isCurrent ? (
+                    <Button className="pl-cta" disabled>
+                      Your current plan
+                    </Button>
+                  ) : (
+                    <Button className="pl-cta" variant="ghost" disabled>
+                      {below ? 'Included in your plan' : 'Not available'}
+                    </Button>
+                  )}
 
-                <ul className="pl-feats">
-                  {p.features.map(([icon, t]) => (
-                    <li key={t}>
-                      <Icon name={icon} size={18} />
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+                  <ul className="pl-feats">
+                    {p.features.map(([icon, t]) => (
+                      <li key={t}>
+                        <Icon name={icon} size={18} />
+                        {t}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        </>
       ) : (
         <div
           key="business"
@@ -348,8 +386,8 @@ export function PlansView({
 
       <p className="pl-foot">
         <Icon name="lock" size={14} /> Paid securely with Stripe; your card never reaches us. Prices in US
-        dollars; your bank may add a conversion fee. Plans are bought for your Personal space.{' '}
-        <Link href="/settings/billing">See billing and usage</Link>
+        dollars; your bank may add a conversion fee. Plans are for your Personal space and never renew by
+        themselves. <Link href="/settings/billing">See billing and usage</Link>
       </p>
 
       <BuyPlanDialog

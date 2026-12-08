@@ -54,7 +54,7 @@ export function AppWorkspace({
             tone: 'success',
             text:
               returned.paid === 'pro' || returned.paid === 'plus'
-                ? `${PLAN_NAMES[returned.paid]} is yours for life. Its credits were added, so you can carry on.`
+                ? `You’re on ${PLAN_NAMES[returned.paid]}. Its credits were added, so you can carry on.`
                 : 'Credits added, so you can carry on.',
           }
         : null,

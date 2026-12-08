@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import React, { useEffect, useRef, useState } from "react";
-import "./style.css";
-import { LAUNCHER_PRODUCTS, ZODIAC_URL, type LauncherProduct } from "./products";
+import React, { useEffect, useRef, useState } from 'react';
+import './style.css';
+import { LAUNCHER_PRODUCTS, ZODIAC_URL, type LauncherProduct } from './products';
 
-const STORE_KEY = "indexxLauncherLayout";
+const STORE_KEY = 'indexxLauncherLayout';
 const MAX_FAV = 9;
 const COLS = 3;
 
-type ListName = "fav" | "rest";
+type ListName = 'fav' | 'rest';
 type Layout = { fav: string[]; rest: string[] };
 
 const allIds = () => LAUNCHER_PRODUCTS.map((p) => p.id);
@@ -20,12 +20,11 @@ const defaultLayout = (): Layout => ({
 // Saved layout, dropping unknown products and adding new ones to the bottom list.
 const loadLayout = (): Layout => {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (saved && Array.isArray(saved.fav) && Array.isArray(saved.rest)) {
       const known = new Set(allIds());
       const seen = new Set<string>();
-      const clean = (l: string[]) =>
-        l.filter((id) => known.has(id) && !seen.has(id) && seen.add(id));
+      const clean = (l: string[]) => l.filter((id) => known.has(id) && !seen.has(id) && seen.add(id));
       const fav = clean(saved.fav).slice(0, MAX_FAV);
       const rest = clean(saved.rest);
       const missing = allIds().filter((id) => !seen.has(id));
@@ -59,7 +58,7 @@ const openProduct = (url: string) => {
 const applyDrop = (
   layout: Layout,
   from: { list: ListName; index: number },
-  to: { list: ListName; index: number | null }
+  to: { list: ListName; index: number | null },
 ): Layout => {
   const fav = [...layout.fav];
   const rest = [...layout.rest];
@@ -77,7 +76,7 @@ const applyDrop = (
     return { fav, rest };
   }
 
-  const roomInFav = from.list === "rest" && fav.length < MAX_FAV;
+  const roomInFav = from.list === 'rest' && fav.length < MAX_FAV;
   if (to.index === null || roomInFav) {
     src.splice(from.index, 1);
     if (to.index === null) dst.push(id);
@@ -95,7 +94,7 @@ const applyDrop = (
 
 type Props = {
   icon: string | { src: string };
-  theme: "dark" | "light" | string;
+  theme: 'dark' | 'light' | string;
 };
 
 type Drag = {
@@ -115,7 +114,7 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<{ list: ListName; index: number | null } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const isLight = theme === "light";
+  const isLight = theme === 'light';
 
   const byId: Record<string, LauncherProduct> = {};
   LAUNCHER_PRODUCTS.forEach((p) => (byId[p.id] = p));
@@ -139,39 +138,34 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === 'Escape') close();
     };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      document.removeEventListener('keydown', onKey);
     };
   }, [open]);
 
   // What is under the pointer: a tile, or the empty part of a section.
   const hitTest = (x: number, y: number) => {
     const el = document.elementFromPoint(x, y) as HTMLElement | null;
-    const tile = el?.closest("[data-zl-tile]") as HTMLElement | null;
+    const tile = el?.closest('[data-zl-tile]') as HTMLElement | null;
     if (tile) {
       return {
         list: tile.dataset.zlList as ListName,
         index: Number(tile.dataset.zlIndex),
       };
     }
-    const section = el?.closest("[data-zl-section]") as HTMLElement | null;
+    const section = el?.closest('[data-zl-section]') as HTMLElement | null;
     if (section) return { list: section.dataset.zlSection as ListName, index: null };
     return null;
   };
 
-  const onPointerDown = (
-    e: React.PointerEvent,
-    id: string,
-    list: ListName,
-    index: number
-  ) => {
+  const onPointerDown = (e: React.PointerEvent, id: string, list: ListName, index: number) => {
     if (!editing || e.button > 0) return;
     e.preventDefault();
     setDrag({
@@ -194,18 +188,15 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
               ...d,
               x: e.clientX,
               y: e.clientY,
-              moved:
-                d.moved ||
-                Math.abs(e.clientX - d.startX) + Math.abs(e.clientY - d.startY) > 4,
+              moved: d.moved || Math.abs(e.clientX - d.startX) + Math.abs(e.clientY - d.startY) > 4,
             }
-          : d
+          : d,
       );
       setOver(hitTest(e.clientX, e.clientY));
     };
     const onUp = (e: PointerEvent) => {
       const target = hitTest(e.clientX, e.clientY);
-      const moved =
-        Math.abs(e.clientX - drag.startX) + Math.abs(e.clientY - drag.startY) > 4;
+      const moved = Math.abs(e.clientX - drag.startX) + Math.abs(e.clientY - drag.startY) > 4;
       if (target && moved) {
         setLayout((prev) => {
           const next = applyDrop(prev, drag.from, target);
@@ -216,13 +207,13 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
       setDrag(null);
       setOver(null);
     };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag?.id]);
@@ -243,10 +234,10 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
     if (step !== undefined) {
       const to = index + step;
       if (to >= 0 && to < len) next = applyDrop(layout, { list, index }, { list, index: to });
-    } else if (e.key === "Enter" || e.key === " ") {
-      const other: ListName = list === "fav" ? "rest" : "fav";
-      if (other === "fav" && layout.fav.length >= MAX_FAV) {
-        next = applyDrop(layout, { list, index }, { list: "fav", index: MAX_FAV - 1 });
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      const other: ListName = list === 'fav' ? 'rest' : 'fav';
+      if (other === 'fav' && layout.fav.length >= MAX_FAV) {
+        next = applyDrop(layout, { list, index }, { list: 'fav', index: MAX_FAV - 1 });
       } else {
         next = applyDrop(layout, { list, index }, { list: other, index: null });
       }
@@ -271,7 +262,7 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
         data-zl-id={id}
         data-zl-list={list}
         data-zl-index={index}
-        className={`zl-tile ${drag?.id === id ? "zl-dragging" : ""} ${isOver ? "zl-over" : ""}`}
+        className={`zl-tile ${drag?.id === id ? 'zl-dragging' : ''} ${isOver ? 'zl-over' : ''}`}
         onPointerDown={(e) => onPointerDown(e, id, list, index)}
         onKeyDown={(e) => onTileKey(e, id, list, index)}
         onClick={() => {
@@ -292,27 +283,27 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
 
   const dragged = drag ? byId[drag.id] : null;
   const sectionOver = (list: ListName) =>
-    drag && over && over.list === list && over.index === null ? "zl-section-over" : "";
+    drag && over && over.list === list && over.index === null ? 'zl-section-over' : '';
 
   return (
     <div className="zl-wrap" ref={wrapRef}>
       <button
         type="button"
-        className={`zl-trigger ${isLight ? "zl-light" : ""} ${open ? "zl-trigger-open" : ""}`}
+        className={`zl-trigger ${isLight ? 'zl-light' : ''} ${open ? 'zl-trigger-open' : ''}`}
         aria-label="Indexx products"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <img src={typeof icon === "string" ? icon : icon.src} alt="" />
+        <img src={typeof icon === 'string' ? icon : icon.src} alt="" />
       </button>
 
       {open && (
         <div
-          className={`zl-panel ${isLight ? "zl-light" : ""} ${editing ? "zl-editing" : ""} ${drag ? "zl-is-dragging" : ""}`}
+          className={`zl-panel ${isLight ? 'zl-light' : ''} ${editing ? 'zl-editing' : ''} ${drag ? 'zl-is-dragging' : ''}`}
           role="dialog"
           aria-label="Indexx products"
         >
-          <div className={`zl-card ${sectionOver("fav")}`} data-zl-section="fav">
+          <div className={`zl-card ${sectionOver('fav')}`} data-zl-section="fav">
             <div className="zl-head">
               <div className="zl-title">Your favorites</div>
               <div className="zl-actions">
@@ -327,13 +318,13 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
                 )}
                 <button
                   type="button"
-                  className={editing ? "zl-text-btn zl-done" : "zl-edit"}
-                  aria-label={editing ? "Done" : "Edit favorites"}
-                  title={editing ? "Done" : "Edit favorites"}
+                  className={editing ? 'zl-text-btn zl-done' : 'zl-edit'}
+                  aria-label={editing ? 'Done' : 'Edit favorites'}
+                  title={editing ? 'Done' : 'Edit favorites'}
                   onClick={() => setEditing((v) => !v)}
                 >
                   {editing ? (
-                    "Done"
+                    'Done'
                   ) : (
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                       <path
@@ -345,32 +336,23 @@ export const ProductLauncher: React.FC<Props> = ({ icon, theme }) => {
                 </button>
               </div>
             </div>
-            {editing && (
-              <div className="zl-hint">Drag to rearrange · up to {MAX_FAV} favorites</div>
-            )}
+            {editing && <div className="zl-hint">Drag to rearrange · up to {MAX_FAV} favorites</div>}
             <div className="zl-grid">
-              {layout.fav.map((id, i) => renderTile(id, "fav", i))}
-              {editing && layout.fav.length === 0 && (
-                <div className="zl-empty">Drag products here</div>
-              )}
+              {layout.fav.map((id, i) => renderTile(id, 'fav', i))}
+              {editing && layout.fav.length === 0 && <div className="zl-empty">Drag products here</div>}
             </div>
           </div>
 
-          <div className={`zl-rest ${sectionOver("rest")}`} data-zl-section="rest">
+          <div className={`zl-rest ${sectionOver('rest')}`} data-zl-section="rest">
             <div className="zl-grid">
-              {layout.rest.map((id, i) => renderTile(id, "rest", i))}
+              {layout.rest.map((id, i) => renderTile(id, 'rest', i))}
               {editing && layout.rest.length === 0 && (
                 <div className="zl-empty">Drag here to remove from favorites</div>
               )}
             </div>
           </div>
 
-          <a
-            className="zl-explore"
-            href={ZODIAC_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a className="zl-explore" href={ZODIAC_URL} target="_blank" rel="noopener noreferrer">
             Explore Zodiac
           </a>
 

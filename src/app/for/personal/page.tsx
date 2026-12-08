@@ -268,21 +268,25 @@ export default function PersonalPage() {
 
         <section id="pricing" className="ml-sec" aria-labelledby="ml-pricing">
           <H2 id="ml-pricing" muted="Every AI.">
-            Pay once.
+            By the month or the year.
           </H2>
           <Plans
             plans={[
               {
                 name: 'Free',
                 price: '$0',
-                lines: ['100 credits every month', 'Try every feature'],
+                lines: ['100 credits every month', 'Try every feature', 'No card needed'],
                 cta: { href: '/signup', label: 'Start free' },
               },
               {
                 name: 'Personal',
                 price: '$20',
-                per: 'once',
-                lines: ['2,000 credits included', 'Browser, Wallet and apps. Yours for life'],
+                per: 'a month',
+                lines: [
+                  '2,000 credits every month',
+                  'Browser, Wallet and apps',
+                  'Or $200 a year: 2 months free',
+                ],
                 cta: { href: BUY_PRO, label: 'Get Personal' },
                 main: true,
                 face: 'personal',
@@ -290,8 +294,12 @@ export default function PersonalPage() {
               {
                 name: 'Plus',
                 price: '$50',
-                per: 'once',
-                lines: ['7,500 credits included', 'Everything in Personal. Yours for life'],
+                per: 'a month',
+                lines: [
+                  '7,500 credits every month',
+                  'Everything in Personal',
+                  'Or $500 a year: 2 months free',
+                ],
                 cta: { href: BUY_PLUS, label: 'Get Plus' },
               },
             ]}

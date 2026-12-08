@@ -1,21 +1,26 @@
 'use client';
 import { useState } from 'react';
 import { Banner, Button, Dialog, Icon } from '@/ui';
-import { PLAN_NAMES, PLANS, startCheckout, usd, type PaidPlan, type PlanKey } from './checkout';
+import { formatDay } from '@/lib/credits';
+import { PLAN_NAMES, PLANS, startCheckout, usd, usd2, type PlanKey, type PlanOffer } from './checkout';
 import './plans.css';
 
-export interface PlanOffer {
-  plan: PaidPlan;
-  cents: number;
-  credits: number;
-  upgrade: boolean;
-}
+export type { PlanOffer } from './checkout';
 
 const n = (x: number) => x.toLocaleString('en-US');
+const TERM = { month: 'a month', year: 'a year' } as const;
+
+/** "Get Jack Personal for a month", "Add a year of Jack Plus", "Upgrade to Jack Plus". */
+export function offerTitle(o: PlanOffer) {
+  const name = PLANS[o.plan].name;
+  if (o.kind === 'upgrade') return `Upgrade to ${name}`;
+  if (o.kind === 'renew') return `Add ${TERM[o.interval]} of ${name}`;
+  return `Get ${name} for ${TERM[o.interval]}`;
+}
 
 /**
- * "Get Jack Personal" / "Upgrade to Jack Plus": the confirm step before Stripe, and "You already
- * started paying" when a payment page for the same plan is still open. Used on Plans and in the builder.
+ * The confirm step before Stripe, and "You already started paying" when a payment page for the
+ * same thing is still open. Used on Plans, on Billing and in the builder.
  */
 export function BuyPlanDialog({
   offer,
@@ -28,7 +33,7 @@ export function BuyPlanDialog({
   onPick,
   onOwned,
 }: {
-  /** The plan to confirm; null keeps the dialog closed. */
+  /** What to confirm; null keeps the dialog closed. */
   offer: PlanOffer | null;
   offers: PlanOffer[];
   current: PlanKey;
@@ -40,7 +45,7 @@ export function BuyPlanDialog({
   /** What that project is, for the small print ("website", "app"). */
   backTo?: string;
   onPick: (offer: PlanOffer | null) => void;
-  /** They already have it (another tab bought it): say so. */
+  /** They can't buy it any more (another tab changed their plan): say so. */
   onOwned: (message: string) => void;
 }) {
   const [openCheckout, setOpenCheckout] = useState<{ offer: PlanOffer; url: string } | null>(null);
@@ -50,7 +55,7 @@ export function BuyPlanDialog({
   const pay = async (o: PlanOffer, again = fresh) => {
     setPaying(true);
     setError(null);
-    const r = await startCheckout({ kind: 'plan', plan: o.plan }, again, returnTo);
+    const r = await startCheckout({ kind: 'plan', plan: o.plan, interval: o.interval }, again, returnTo);
     if (r.kind === 'left') return; // the browser is on its way to Stripe
     setPaying(false);
     if (r.kind === 'open') {
@@ -62,18 +67,18 @@ export function BuyPlanDialog({
     } else setError(r.message);
   };
 
+  const plus =
+    offer?.plan === 'pro' && offer.kind === 'buy'
+      ? offers.find((o) => o.plan === 'plus' && o.interval === offer.interval)
+      : undefined;
+  const until = offer ? formatDay(offer.until) : '';
+
   return (
     <>
       <Dialog
         open={!!offer}
-        title={
-          offer
-            ? offer.upgrade
-              ? `Upgrade to ${PLANS[offer.plan].name}`
-              : `Get ${PLANS[offer.plan].name}`
-            : ''
-        }
-        description="One payment. Nothing renews, and you’re never charged again."
+        title={offer ? offerTitle(offer) : ''}
+        description="One payment. It doesn’t renew by itself, and we remind you before it ends."
         width={520}
         onClose={() => !paying && onPick(null)}
         footer={
@@ -92,50 +97,60 @@ export function BuyPlanDialog({
             <div className="pl-lines">
               <div>
                 <span>
-                  {offer.upgrade
-                    ? `${PLANS[offer.plan].name}, upgrade from ${PLAN_NAMES[current]}`
-                    : `${PLANS[offer.plan].name}, plan for life`}
+                  {offer.kind === 'upgrade'
+                    ? `${PLANS[offer.plan].name} until ${until}, from ${PLAN_NAMES[current]}`
+                    : `${PLANS[offer.plan].name}, ${offer.interval === 'year' ? '1 year' : '1 month'}${offer.kind === 'renew' ? ' more' : ''}`}
                 </span>
-                <b>{usd(offer.cents)}.00</b>
+                <b>{usd2(offer.cents)}</b>
               </div>
               <div className="muted">
-                <span>{n(offer.credits)} credits</span>
-                <span>included</span>
+                <span>
+                  {offer.kind === 'upgrade'
+                    ? `${n(offer.credits)} more credits now, then ${n(offer.monthlyCredits)} every month`
+                    : offer.kind === 'renew'
+                      ? `${n(offer.monthlyCredits)} credits every month, as now`
+                      : `${n(offer.monthlyCredits)} credits now, then every month`}
+                </span>
+                <span>until {until}</span>
               </div>
               <div className="total">
                 <span>Total today</span>
-                <b>{usd(offer.cents)}.00 USD</b>
+                <b>{usd2(offer.cents)} USD</b>
               </div>
             </div>
             <ul className="pl-points">
               <li>
                 <Icon name="check" size={16} />
-                Your plan starts the moment the payment goes through.
+                {offer.kind === 'upgrade'
+                  ? `Plus starts the moment the payment goes through, and runs until ${until}, when Personal would have ended. You pay only the difference for that time.`
+                  : offer.kind === 'renew'
+                    ? `Your plan now runs until ${until}.`
+                    : 'Your plan starts the moment the payment goes through.'}
               </li>
               <li>
-                <Icon name="check" size={16} />
-                {spendable > 0
-                  ? `The ${n(spendable)} credits you have now stay. ${n(offer.credits)} more are added.`
-                  : `${n(offer.credits)} credits are added.`}
+                <Icon name="zap" size={16} />
+                {offer.kind === 'buy' && spendable > 0
+                  ? 'Credits you bought stay. Monthly credits refill on the same day each month; unused ones end with the month.'
+                  : 'Monthly credits refill on the same day each month; unused ones end with the month. Credits you buy never do.'}
+              </li>
+              <li>
+                <Icon name="bell" size={16} />
+                No automatic charges. We remind you before {until}; pay again to keep the plan.
               </li>
               <li>
                 <Icon name="receipt" size={16} />
                 Stripe emails you a receipt, and it stays in Billing.
               </li>
-              {offer.plan === 'pro' && offers.some((o) => o.plan === 'plus') && (
+              {plus && (
                 <li>
                   <Icon name="arrow-up" size={16} />
                   <span>
                     Want more credits?{' '}
-                    <button
-                      type="button"
-                      className="pl-link"
-                      onClick={() => onPick(offers.find((o) => o.plan === 'plus') ?? null)}
-                    >
+                    <button type="button" className="pl-link" onClick={() => onPick(plus)}>
                       Switch to Plus
                     </button>
-                    : {usd(offers.find((o) => o.plan === 'plus')!.cents)},{' '}
-                    {n(offers.find((o) => o.plan === 'plus')!.credits)} credits.
+                    : {usd(plus.cents)} for {TERM[plus.interval]}, {n(plus.monthlyCredits)} credits every
+                    month.
                   </span>
                 </li>
               )}

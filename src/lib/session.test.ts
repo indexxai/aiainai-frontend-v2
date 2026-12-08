@@ -15,7 +15,14 @@ describe('session helpers', () => {
   it('shows spendable credits and how much of the plan is used', () => {
     const s = toShellSession({
       user: { id: '1', name: 'Sara Malik', email: 's@x.co', emailVerified: true, image: null },
-      workspace: { id: 'w', name: 'W', plan: 'free', periodEnd: '2026-11-05T00:00:00Z' },
+      workspace: {
+        id: 'w',
+        name: 'W',
+        plan: 'free',
+        periodEnd: '2026-11-05T00:00:00Z',
+        paidUntil: null,
+        endedPlan: null,
+      },
       credits: { spendable: 1240, plan: 60, topup: 1180, held: 0, monthly: 100 },
       preferences: { textModel: 'auto' },
       space: { active: 'personal', business: null },

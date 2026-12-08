@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type Schemas } from '@/lib/api/client';
 import { BuyPlanDialog, type PlanOffer } from '@/components/billing/BuyPlanDialog';
-import { PACKS, startCheckout, type PlanKey } from '@/components/billing/checkout';
+import { PACKS, startCheckout, usd, type PlanKey } from '@/components/billing/checkout';
 import { Banner, Icon } from '@/ui';
 
 type Estimate = Schemas['AppEstimateDto'];
@@ -69,7 +69,11 @@ export function CreditsShort({
   const [error, setError] = useState<string | null>(null);
   const returnTo = `/apps/${appId}`;
   const offers = billing?.offers ?? [];
-  const plan = offers[0];
+  // What adds credits now: Plus for the time left when on Personal, else a month of Personal.
+  // (Paying for more time on the same plan adds none today, so it isn't offered here.)
+  const plan =
+    offers.find((o) => o.kind === 'upgrade') ??
+    offers.find((o) => o.kind === 'buy' && o.plan === 'pro' && o.interval === 'month');
   const current = (billing?.plan.key ?? 'free') as PlanKey;
   const pack = packFor(Math.max(1, needed - balance));
   const off = billing?.payments === 'off';
@@ -85,12 +89,12 @@ export function CreditsShort({
   };
 
   const planLabel = plan
-    ? plan.upgrade
-      ? `Upgrade to ${plan.label.replace('Jack ', '')} for $${plan.cents / 100}`
-      : `Get ${plan.label.replace('Jack ', '')} for $${plan.cents / 100}`
+    ? plan.kind === 'upgrade'
+      ? `Upgrade to ${plan.label.replace('Jack ', '')} for ${usd(plan.cents)}`
+      : `Get ${plan.label.replace('Jack ', '')} for ${usd(plan.cents)}`
     : '';
   const planNote = plan
-    ? `${n(plan.credits)} credits${needed > 0 ? `: this ${noun} and about ${Math.max(1, Math.floor(plan.credits / needed) - 1)} more like it` : ''}. Yours for life.`
+    ? `${n(plan.credits)} credits now${needed > 0 ? `: this ${noun} and about ${Math.max(0, Math.floor(plan.credits / needed) - 1)} more like it` : ''}, then ${n(plan.monthlyCredits)} every month. Doesn’t renew by itself.`
     : '';
   const pct = needed > 0 ? Math.min(100, Math.round((balance / needed) * 100)) : 0;
 
@@ -202,7 +206,7 @@ export function CreditsShort({
           <div className="cr-opt main">
             <b>{plan.label}</b>
             <span className="cr-price">
-              ${plan.cents / 100} <small>{plan.upgrade ? 'upgrade, once' : 'once'}</small>
+              {usd(plan.cents)} <small>{plan.kind === 'upgrade' ? 'for the time left' : 'for a month'}</small>
             </span>
             <span className="cr-note">{planNote}</span>
             <button
@@ -211,7 +215,7 @@ export function CreditsShort({
               disabled={off}
               onClick={() => setConfirm(plan)}
             >
-              {plan.upgrade ? 'Upgrade' : `Get ${plan.label.replace('Jack ', '')}`}
+              {plan.kind === 'upgrade' ? 'Upgrade' : `Get ${plan.label.replace('Jack ', '')}`}
             </button>
           </div>
         )}

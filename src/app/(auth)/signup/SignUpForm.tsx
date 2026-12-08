@@ -76,7 +76,9 @@ export function SignUpForm() {
           {buying ? `Create your account to get ${buying}` : 'Create your account'}
         </h1>
         <p className="au-sub">
-          {buying ? 'Then you’ll pay once on Stripe’s secure page.' : 'Start free — no card needed.'}
+          {buying
+            ? 'Then you’ll pay on Stripe’s secure page. Nothing renews by itself.'
+            : 'Start free — no card needed.'}
         </p>
       </div>
       {error && (

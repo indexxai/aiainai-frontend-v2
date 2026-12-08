@@ -128,7 +128,9 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s, transform 0.15s;
+  transition:
+    background 0.15s,
+    transform 0.15s;
 }
 .zl-edit:hover {
   transform: scale(1.06);
@@ -246,7 +248,9 @@
 .zl-tile.zl-over img {
   transform: scale(1.15);
   border-radius: 50%;
-  box-shadow: 0 0 0 6px rgba(17, 190, 106, 0.18), 0 0 0 7.5px var(--zl-accent);
+  box-shadow:
+    0 0 0 6px rgba(17, 190, 106, 0.18),
+    0 0 0 7.5px var(--zl-accent);
 }
 
 /* Floating icon that follows the pointer while dragging */

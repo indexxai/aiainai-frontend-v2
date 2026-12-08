@@ -93,7 +93,7 @@ export function PaymentReturn({
   const status = result?.status ?? 'checking';
 
   if (status === 'paid' && result) {
-    const plan = result.kind === 'plan' ? (result.product as PlanKey) : null;
+    const plan = result.kind === 'plan' ? result.plan : null;
     return (
       <Shell>
         <span className="pr-icon ok">
@@ -101,12 +101,18 @@ export function PaymentReturn({
         </span>
         <div className="pr-head">
           <h1 className="pr-title big">
-            {plan ? `${PLAN_NAMES[plan]} is yours for life` : `${n(result.credits)} credits added`}
+            {plan && plan !== 'free'
+              ? result.paidUntil
+                ? `You’re on ${PLAN_NAMES[plan]} until ${formatDay(result.paidUntil)}`
+                : `You’re on ${PLAN_NAMES[plan]}`
+              : `${n(result.credits)} credits added`}
           </h1>
           <p className="pr-text">
-            {n(result.credits)} credits were added
-            {balance !== null ? `. You now have ${n(balance)} credits` : ''}
-            {plan ? ', and nothing will ever renew.' : '. They roll over until you use them.'}
+            {plan
+              ? result.credits > 0
+                ? `${n(result.credits)} credits were added${balance !== null ? `, so you have ${n(balance)}` : ''}. Plan credits refill every month while it’s paid up. It doesn’t renew by itself; we remind you before it ends.`
+                : 'Your plan now runs longer. It doesn’t renew by itself; we remind you before it ends.'
+              : `${n(result.credits)} credits were added${balance !== null ? `. You now have ${n(balance)} credits` : ''}. They roll over until you use them.`}
           </p>
         </div>
         <dl className="pr-rows">

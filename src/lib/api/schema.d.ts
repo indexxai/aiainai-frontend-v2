@@ -1122,7 +1122,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a one-time payment (credit top-up, or a plan bought for life); returns the Stripe page. A checkout for the same thing that is still open is returned instead (reused), unless fresh. */
+        /** Start a one-time payment (credit top-up, or a month or a year of a plan); returns the Stripe page. A checkout for the same thing that is still open is returned instead (reused), unless fresh. */
         post: operations["BillingController_checkout"];
         delete?: never;
         options?: never;
@@ -1533,6 +1533,11 @@ export interface components {
             emailVerified: boolean;
             image?: string | null;
         };
+        MeEndedPlanDto: {
+            /** @enum {string} */
+            plan: "pro" | "plus";
+            at: string;
+        };
         MeWorkspaceDto: {
             id: string;
             name: string;
@@ -1540,6 +1545,10 @@ export interface components {
             plan: "free" | "pro" | "plus";
             /** @description When plan credits reset */
             periodEnd: string;
+            /** @description The paid plan is paid up to here; it does not renew by itself (null: Free or given by hand) */
+            paidUntil: string | null;
+            /** @description A paid plan that ran out in the last 14 days */
+            endedPlan: components["schemas"]["MeEndedPlanDto"] | null;
         };
         MeCreditsDto: {
             /** @description Credits that can be spent now (plan + top-up) */
@@ -2456,20 +2465,34 @@ export interface components {
             items: components["schemas"]["FileDto"][];
             nextCursor: string | null;
         };
+        EndedPlanDto: {
+            /** @enum {string} */
+            plan: "pro" | "plus";
+            /** @example Jack Personal */
+            label: string;
+            at: string;
+        };
         PlanInfoDto: {
             /** @enum {string} */
             key: "free" | "pro" | "plus";
             /** @example Free */
             label: string;
-            /** @description Credits every account gets each month (they expire at the month’s end) */
+            /** @description Plan credits each month (unused ones expire at the month’s end) */
             monthlyCredits: number;
             periodStart: string;
             /** @description When plan credits reset */
             periodEnd: string;
-            /** @description A Personal month paid the old way ends at this moment; null for plans bought for life */
+            /** @description The paid plan is paid up to this moment and then goes back to Free unless paid again (null: Free, or given by hand) */
             paidUntil: string | null;
-            /** @description When the paid plan was bought */
+            /**
+             * @description How the plan was last bought
+             * @enum {string|null}
+             */
+            interval: "month" | "year" | null;
+            /** @description When the current paid term started */
             boughtAt: string | null;
+            /** @description A paid plan that ran out in the last 30 days */
+            ended: components["schemas"]["EndedPlanDto"] | null;
         };
         CreditsInfoDto: {
             spendable: number;
@@ -2494,12 +2517,21 @@ export interface components {
             plan: "pro" | "plus";
             /** @example Jack Plus */
             label: string;
-            /** @description What it costs this account now, in US cents (an upgrade pays the difference) */
+            /** @enum {string} */
+            interval: "month" | "year";
+            /**
+             * @description A new term from today, one more term after the one paid for, or Personal → Plus for the time left
+             * @enum {string}
+             */
+            kind: "buy" | "renew" | "upgrade";
+            /** @description What it costs this account now, in US cents (an upgrade pays the difference for the time left) */
             cents: number;
-            /** @description Credits it adds */
+            /** @description Credits added right away */
             credits: number;
-            /** @description From a lower paid plan */
-            upgrade: boolean;
+            /** @description Credits each month while the plan is paid up */
+            monthlyCredits: number;
+            /** @description Paid up to here afterwards */
+            until: string;
         };
         BillingSummaryDto: {
             plan: components["schemas"]["PlanInfoDto"];
@@ -2509,7 +2541,7 @@ export interface components {
             byTool: components["schemas"]["ToolUsageDto"][];
             /** @description Credits used this period */
             usedThisPeriod: number;
-            /** @description Plans this account can buy, cheapest first */
+            /** @description What this account can buy: Personal then Plus, month then year */
             offers: components["schemas"]["PlanOfferDto"][];
             /**
              * @description Stripe, the local stand-in, or off
@@ -2568,10 +2600,15 @@ export interface components {
              */
             pack?: "500" | "1200" | "3000";
             /**
-             * @description Plans: the plan to buy (for life)
+             * @description Plans: the plan to buy
              * @enum {string}
              */
             plan?: "pro" | "plus";
+            /**
+             * @description Plans: a month or a year (an upgrade is always for the rest of the current term)
+             * @enum {string}
+             */
+            interval?: "month" | "year";
             /** @description Close a checkout for the same thing that is still open, and start a new one */
             fresh?: boolean;
             /**
@@ -2602,6 +2639,8 @@ export interface components {
              * @enum {string}
              */
             plan: "free" | "pro" | "plus";
+            /** @description The plan is paid up to here (null: Free, or given by hand) */
+            paidUntil: string | null;
             receiptUrl: string | null;
             /** @description Why it was refunded, for example */
             note: string | null;

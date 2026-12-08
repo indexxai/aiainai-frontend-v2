@@ -6,8 +6,10 @@ import { Badge, Banner, Button, Dialog, Icon, Tabs, cx, type IconName } from '@/
 import { api, type Schemas } from '@/lib/api/client';
 import { formatDay } from '@/lib/credits';
 import { useShellCrumbs } from '@/components/shell/crumbs';
+import { BuyPlanDialog } from './BuyPlanDialog';
 import { CreditsBanner } from './CreditsBanner';
-import { PACKS, startCheckout, usd } from './checkout';
+import { PlanReminder, planReminder } from './PlanReminder';
+import { PACKS, REMIND_DAYS, daysLeft, startCheckout, usd, type PlanOffer } from './checkout';
 import './billing.css';
 
 type Summary = Schemas['BillingSummaryDto'];
@@ -87,6 +89,8 @@ export function BillingView({
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('usage');
   const [dialog, setDialog] = useState<'topup' | null>(topup ? 'topup' : null);
+  const [buying, setBuying] = useState<PlanOffer | null>(null);
+  const [owned, setOwned] = useState<string | null>(null);
   const [pack, setPack] = useState<(typeof PACKS)[number]['id']>(
     PACKS.find((p) => p.id === topup)?.id ?? '1200',
   );
@@ -117,7 +121,13 @@ export function BillingView({
   const planLeft = Math.min(credits.plan, plan.monthlyCredits);
   const pctLeft = plan.monthlyCredits ? Math.round((planLeft / plan.monthlyCredits) * 100) : 0;
   const maxTool = Math.max(1, ...summary.byTool.map((t) => t.credits));
-  const upgrade = summary.offers[0];
+  // The plan card's one button: one more term of the plan they're on, or the way back to a paid plan.
+  const next =
+    summary.offers.find((o) => o.kind === 'renew' && o.interval === (plan.interval ?? 'month')) ??
+    summary.offers.find(
+      (o) => o.kind === 'buy' && o.plan === (plan.ended?.plan ?? 'pro') && o.interval === 'month',
+    );
+  const soon = !!plan.paidUntil && daysLeft(plan.paidUntil) <= REMIND_DAYS;
 
   const loadMore = async () => {
     if (!cursor) return;
@@ -149,6 +159,8 @@ export function BillingView({
         <Banner tone={paid.tone} onDismiss={() => setPaid(null)}>
           {paid.text}
         </Banner>
+      ) : planReminder(plan.key, plan.paidUntil, plan.ended) ? (
+        <PlanReminder plan={plan.key} paidUntil={plan.paidUntil} ended={plan.ended} />
       ) : (
         <CreditsBanner credits={credits} plan={plan.key} />
       )}
@@ -175,11 +187,11 @@ export function BillingView({
               Plan
             </h2>
             {plan.paidUntil ? (
-              <Badge tone="neutral" icon="clock">
+              <Badge tone={soon ? 'warning' : 'neutral'} icon="clock">
                 Until {formatDay(plan.paidUntil)}
               </Badge>
             ) : (
-              <Badge tone="success">{plan.key === 'free' ? 'Active' : 'Yours for life'}</Badge>
+              <Badge tone="success">Active</Badge>
             )}
           </div>
           <div>
@@ -188,35 +200,38 @@ export function BillingView({
               {plan.key === 'free'
                 ? 'No charge'
                 : plan.paidUntil
-                  ? `Paid for one month · ends ${formatDay(plan.paidUntil)}`
-                  : plan.boughtAt
-                    ? `Paid once on ${formatDay(plan.boughtAt)}`
-                    : 'Paid once'}
+                  ? plan.interval === 'year'
+                    ? 'Paid for a year'
+                    : 'Paid for a month'
+                  : 'Set up by our team'}
               {' · '}
-              {n(plan.monthlyCredits)} free credits every month
+              {n(plan.monthlyCredits)} credits every month
             </div>
           </div>
           <div className="bl-muted sm">
             {plan.key === 'free'
-              ? `Monthly credits renew on ${reset}`
+              ? plan.ended
+                ? `Your ${plan.ended.label} plan ended on ${formatDay(plan.ended.at)}.`
+                : `Monthly credits renew on ${reset}`
               : plan.paidUntil
-                ? 'After that you’re back on Free. Keep Personal for life with one payment of $20.'
-                : 'Nothing renews, so there’s nothing to cancel.'}
+                ? `Nothing renews by itself: after ${formatDay(plan.paidUntil)} you’re back on Free unless you pay again. We remind you before.`
+                : 'Nothing to pay.'}
           </div>
           <div className="bl-card-btns">
-            {upgrade ? (
-              <Link href="/settings/billing/plans" className="as-btn secondary sm">
-                {plan.paidUntil && upgrade.plan === 'pro'
-                  ? `Keep Personal for life for ${usd(upgrade.cents)}`
-                  : upgrade.upgrade
-                    ? `Upgrade to ${upgrade.label.replace('Jack ', '')} for ${usd(upgrade.cents)}`
-                    : 'Get a plan'}
-              </Link>
-            ) : (
-              <Link href="/settings/billing/plans" className="as-btn ghost sm">
-                Compare plans
-              </Link>
-            )}
+            {next && payments.mode !== 'off' ? (
+              <Button
+                variant={soon || plan.ended ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setBuying(next)}
+              >
+                {next.kind === 'renew'
+                  ? `Add a ${next.interval} for ${usd(next.cents)}`
+                  : `Get ${next.plan === 'plus' ? 'Plus' : 'Personal'}${plan.ended ? ' back' : ''} for ${usd(next.cents)}`}
+              </Button>
+            ) : null}
+            <Link href="/settings/billing/plans" className="as-btn ghost sm">
+              {plan.key === 'pro' ? 'Upgrade or pay by the year' : 'Compare plans'}
+            </Link>
           </div>
         </section>
 
@@ -246,9 +261,7 @@ export function BillingView({
               </b>
             </div>
             <div className="bl-kv">
-              <span>
-                {plan.key === 'free' ? 'Bought credits' : 'From your plan and top-ups'} · never expire
-              </span>
+              <span>Bought credits · never expire</span>
               <b>{n(credits.topup)}</b>
             </div>
             <div className="bl-kv">
@@ -325,7 +338,7 @@ export function BillingView({
               <div className="bl-muted sm">
                 {payments.mode === 'off'
                   ? 'Buying plans and credits is paused for a moment. Please try again later.'
-                  : 'Plans and credits are paid once: nothing renews. Card details stay with Stripe; receipts go to your email and stay below.'}
+                  : 'Every payment is one-time: a plan runs for the month or year you pay for and never renews by itself. Card details stay with Stripe; receipts go to your email and stay below.'}
               </div>
             </div>
           </div>
@@ -508,6 +521,21 @@ export function BillingView({
           <Icon name="lock" size={14} /> Secure payment by Stripe. You’ll come back here when it’s done.
         </p>
       </Dialog>
+
+      <BuyPlanDialog
+        offer={buying}
+        offers={summary.offers}
+        current={plan.key}
+        spendable={credits.spendable}
+        fresh={checkout === 'cancelled'}
+        onPick={setBuying}
+        onOwned={setOwned}
+      />
+      {owned && (
+        <Banner tone="neutral" onDismiss={() => setOwned(null)}>
+          {owned}
+        </Banner>
+      )}
     </div>
   );
 }

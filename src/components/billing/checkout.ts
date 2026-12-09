@@ -22,14 +22,14 @@ export const PLANS: Record<
   PaidPlan,
   { name: string; short: string; month: number; year: number; credits: number }
 > = {
-  pro: { name: 'Jack Personal', short: 'Personal', month: 2000, year: 20000, credits: 2000 },
-  plus: { name: 'Jack Plus', short: 'Plus', month: 5000, year: 50000, credits: 7500 },
+  pro: { name: 'Jack Plus', short: 'Plus', month: 2000, year: 20000, credits: 2000 },
+  plus: { name: 'Jack Power', short: 'Power', month: 5000, year: 50000, credits: 7500 },
 };
 
 export const PLAN_NAMES: Record<PlanKey, string> = {
   free: 'Jack Free',
-  pro: 'Jack Personal',
-  plus: 'Jack Plus',
+  pro: 'Jack Plus',
+  plus: 'Jack Power',
 };
 
 export const usd = (cents: number) =>

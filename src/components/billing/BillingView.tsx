@@ -9,7 +9,8 @@ import { useShellCrumbs } from '@/components/shell/crumbs';
 import { BuyPlanDialog } from './BuyPlanDialog';
 import { CreditsBanner } from './CreditsBanner';
 import { PlanReminder, planReminder } from './PlanReminder';
-import { PACKS, REMIND_DAYS, daysLeft, startCheckout, usd, type PlanOffer } from './checkout';
+import { planText } from '@/lib/plan-names';
+import { PACKS, PLANS, REMIND_DAYS, daysLeft, startCheckout, usd, type PlanOffer } from './checkout';
 import './billing.css';
 
 type Summary = Schemas['BillingSummaryDto'];
@@ -143,7 +144,7 @@ export function BillingView({
   const exportCsv = () => {
     const rows = [
       ['Date', 'Activity', 'Status', 'Credits'],
-      ...items.map((i) => [i.at, i.activity, STATUS[i.status].label, String(i.credits)]),
+      ...items.map((i) => [i.at, planText(i.activity), STATUS[i.status].label, String(i.credits)]),
     ];
     const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
@@ -195,7 +196,7 @@ export function BillingView({
             )}
           </div>
           <div>
-            <div className="bl-plan-name">{plan.label}</div>
+            <div className="bl-plan-name">{planText(plan.label)}</div>
             <div className="bl-muted">
               {plan.key === 'free'
                 ? 'No charge'
@@ -211,7 +212,7 @@ export function BillingView({
           <div className="bl-muted sm">
             {plan.key === 'free'
               ? plan.ended
-                ? `Your ${plan.ended.label} plan ended on ${formatDay(plan.ended.at)}.`
+                ? `Your ${planText(plan.ended.label)} plan ended on ${formatDay(plan.ended.at)}.`
                 : `Monthly credits renew on ${reset}`
               : plan.paidUntil
                 ? `Nothing renews by itself: after ${formatDay(plan.paidUntil)} you’re back on Free unless you pay again. We remind you before.`
@@ -226,7 +227,7 @@ export function BillingView({
               >
                 {next.kind === 'renew'
                   ? `Add a ${next.interval} for ${usd(next.cents)}`
-                  : `Get ${next.plan === 'plus' ? 'Plus' : 'Personal'}${plan.ended ? ' back' : ''} for ${usd(next.cents)}`}
+                  : `Get ${PLANS[next.plan].short}${plan.ended ? ' back' : ''} for ${usd(next.cents)}`}
               </Button>
             ) : null}
             <Link href="/settings/billing/plans" className="as-btn ghost sm">
@@ -390,14 +391,14 @@ export function BillingView({
                   {payments.items.map((p) => (
                     <tr key={p.id}>
                       <td className="muted">{when(p.at)}</td>
-                      <td>{p.item}</td>
+                      <td>{planText(p.item)}</td>
                       <td>
                         <Badge tone={PAY_STATUS[p.status].tone} icon={PAY_STATUS[p.status].icon}>
                           {PAY_STATUS[p.status].label}
                         </Badge>
                       </td>
                       <td className="muted">
-                        {p.note ??
+                        {planText(p.note) ??
                           (p.kind === 'plan'
                             ? [
                                 p.monthlyCredits ? `${n(p.monthlyCredits)} credits a month` : null,
@@ -455,7 +456,7 @@ export function BillingView({
                 {items.map((i) => (
                   <tr key={i.id}>
                     <td className="muted">{when(i.at)}</td>
-                    <td>{i.activity}</td>
+                    <td>{planText(i.activity)}</td>
                     <td>
                       <Badge tone={STATUS[i.status].tone}>{STATUS[i.status].label}</Badge>
                     </td>

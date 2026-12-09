@@ -48,7 +48,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 describe('ModelPicker', () => {
-  it('shows Auto, provider groups, costs and the Jack Personal lock', () => {
+  it('shows Auto, provider groups, costs and the Jack Plus lock', () => {
     render(<ModelPicker menu={menu} value="auto" onChange={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Model: Auto' }));
     expect(screen.getByRole('listbox')).toBeTruthy();
@@ -57,7 +57,7 @@ describe('ModelPicker', () => {
     expect(options[0]!.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText('OpenAI', { selector: '.as-model-group' })).toBeTruthy();
     expect(screen.getByText('3× credits')).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'GPT, needs Jack Personal' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'GPT, needs Jack Plus' })).toBeTruthy();
   });
 
   it('filters with search and picks with the keyboard', () => {
@@ -80,10 +80,10 @@ describe('ModelPicker', () => {
     const onChange = vi.fn();
     render(<ModelPicker menu={menu} value="gpt-mini" onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Model: GPT mini' }));
-    fireEvent.click(screen.getByRole('option', { name: 'GPT, needs Jack Personal' }));
+    fireEvent.click(screen.getByRole('option', { name: 'GPT, needs Jack Plus' }));
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'GPT is on Jack Personal' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Upgrade to Jack Personal/ }).getAttribute('href')).toBe(
+    expect(screen.getByRole('dialog', { name: 'GPT is on Jack Plus' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Upgrade to Jack Plus/ }).getAttribute('href')).toBe(
       '/settings/billing/plans',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Use Auto instead' }));

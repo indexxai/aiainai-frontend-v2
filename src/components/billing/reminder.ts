@@ -5,10 +5,10 @@ import type { PaidPlan, PlanKey } from './checkout';
 export const REMIND_DAYS = 5;
 export const daysLeft = (until: string, now = Date.now()) =>
   Math.max(0, Math.ceil((new Date(until).getTime() - now) / 86_400_000));
-const NAMES: Record<PaidPlan, string> = { pro: 'Jack Personal', plus: 'Jack Plus' };
+const NAMES: Record<PaidPlan, string> = { pro: 'Jack Plus', plus: 'Jack Power' };
 
 /**
- * Plans don't renew by themselves, so Jack says so in time: "Your Jack Personal plan ends in 3
+ * Plans don't renew by themselves, so Jack says so in time: "Your Jack Plus plan ends in 3
  * days" (from REMIND_DAYS before), and "… ended on 8 Dec" for a while after. Nothing otherwise.
  */
 export function planReminder(

@@ -174,7 +174,7 @@ export function ModelPicker({ menu, value, onChange, align = 'end', footNote, cl
               id={optId(i)}
               role="option"
               aria-selected={sel}
-              aria-label={isLocked ? `${o.name}, needs Jack Personal` : undefined}
+              aria-label={isLocked ? `${o.name}, needs Jack Plus` : undefined}
               className={cx('as-model-item', sel && 'sel', i === active && 'active', isLocked && 'dim')}
               onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => e.preventDefault()}
@@ -204,7 +204,7 @@ export function ModelPicker({ menu, value, onChange, align = 'end', footNote, cl
               </span>
               {isLocked ? (
                 <Badge tone="brand" icon="lock">
-                  Personal
+                  Plus
                 </Badge>
               ) : sel ? (
                 <Icon name="check" size={16} className="as-model-check" />
@@ -267,7 +267,7 @@ export function ModelPicker({ menu, value, onChange, align = 'end', footNote, cl
                   <span className="tx">
                     <span className="a">
                       {r.option.name}
-                      {r.type === 'model' && r.option.requiredPlan === 'pro' ? ' · Jack Personal' : ''}
+                      {r.type === 'model' && r.option.requiredPlan === 'pro' ? ' · Jack Plus' : ''}
                     </span>
                     <span className="b">{r.option.description}</span>
                   </span>

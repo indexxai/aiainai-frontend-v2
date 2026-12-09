@@ -12,3 +12,16 @@ describe('toApiError', () => {
     expect(toApiError(null).message).toMatch(/your work is saved/i);
   });
 });
+
+describe('plan names on screen', () => {
+  it('shows the backend plan names as Jack Plus and Jack Power', () => {
+    const e = toApiError({
+      error: {
+        code: 'upgrade_required',
+        message: 'GPT is on the Jack Personal plan. Jack Plus has more.',
+        requestId: 'r',
+      },
+    });
+    expect(e.message).toBe('GPT is on the Jack Plus plan. Jack Power has more.');
+  });
+});

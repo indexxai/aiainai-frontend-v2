@@ -22,10 +22,10 @@ export function UpgradeDialog({
   return (
     <Dialog
       open={!!model}
-      title={model ? `${model.name} is on Jack Personal` : 'Unlock every model with Jack Personal'}
+      title={model ? `${model.name} is on Jack Plus` : 'Unlock every model with Jack Plus'}
       description={
         model
-          ? `On Jack Free you can use Auto and the fast models. Upgrade to choose ${model.name} and the other Jack Personal models.`
+          ? `On Jack Free you can use Auto and the fast models. Upgrade to choose ${model.name} and the other Jack Plus models.`
           : undefined
       }
       width={480}
@@ -37,7 +37,7 @@ export function UpgradeDialog({
           </Button>
           <Link href="/settings/billing/plans" className="as-btn primary" onClick={onClose}>
             <Icon name="zap" size={16} />
-            Upgrade to Jack Personal
+            Upgrade to Jack Plus
           </Link>
         </>
       }
@@ -108,7 +108,7 @@ export function CompareModelsDialog({
                   </span>
                 </td>
                 <td className="mono">{costLabel(m, menu.kind).replace(' credits', '')}</td>
-                <td className="muted">{m.requiredPlan === 'pro' ? 'Jack Personal' : 'All plans'}</td>
+                <td className="muted">{m.requiredPlan === 'pro' ? 'Jack Plus' : 'All plans'}</td>
               </tr>
             ))}
           </tbody>

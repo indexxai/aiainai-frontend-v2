@@ -11,6 +11,7 @@ import { AgentAvatar } from '@/components/jack/AgentAvatar';
 import { KIND_ICON, fileUrl } from '@/lib/files/files';
 import { JACKS } from '@/lib/jack';
 import { useSpace } from '@/lib/space-context';
+import { planText } from '@/lib/plan-names';
 
 export interface AnswerActions {
   latest: boolean;
@@ -256,7 +257,7 @@ function FailedCard({ m, actions }: { m: ChatMessage; actions: AnswerActions }) 
           <Icon name="lock" size={16} />
         </span>
         <div className="ch-card-body">
-          <div className="ch-card-title">{m.error?.message ?? 'This model is on Jack Personal'}</div>
+          <div className="ch-card-title">{planText(m.error?.message) ?? 'This model is on Jack Plus'}</div>
           <p className="ch-card-txt">Upgrade to use it, or answer with Auto instead.</p>
         </div>
         <span className="ch-card-btns">
@@ -289,7 +290,9 @@ function FailedCard({ m, actions }: { m: ChatMessage; actions: AnswerActions }) 
             Failed
           </Badge>
         </div>
-        <p className="ch-card-txt">{m.error?.message ?? 'Something went wrong. No credits were charged.'}</p>
+        <p className="ch-card-txt">
+          {planText(m.error?.message) ?? 'Something went wrong. No credits were charged.'}
+        </p>
       </div>
       {actions.latest && (
         <Button size="sm" icon="rotate-ccw" disabled={actions.busy} onClick={() => actions.onRegenerate()}>

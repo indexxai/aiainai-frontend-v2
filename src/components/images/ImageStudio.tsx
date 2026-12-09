@@ -485,7 +485,7 @@ export function ImageStudio({
                   : target
                     ? `About ${cost} credits · ${count} × ${target.name}`
                     : menu.models.length
-                      ? 'Image models come with Jack Personal'
+                      ? 'Image models come with Jack Plus'
                       : 'No image model is set up yet'}
               </span>
               <span className={cx('muted', !enough && 'short')}>

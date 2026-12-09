@@ -98,8 +98,7 @@ export function toShellSession(me: Me, pendingApprovals = 0): ShellSession {
     credits: {
       remaining: credits.spendable.toLocaleString('en-US'),
       percent: Math.max(0, Math.min(100, used)),
-      plan:
-        workspace.plan === 'plus' ? 'Jack Plus' : workspace.plan === 'pro' ? 'Jack Personal' : 'Jack Free',
+      plan: workspace.plan === 'plus' ? 'Jack Power' : workspace.plan === 'pro' ? 'Jack Plus' : 'Jack Free',
     },
     inboxCount: pendingApprovals,
     space: me.space,

@@ -92,9 +92,8 @@ export function AppShell({
     document.cookie = `${SIDEBAR_COOKIE}=${v ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
   };
   const section = sectionFor(pathname);
-  // Business is Captain Jack's; Personal is named after the person's assistant (Jack, Kash…).
-  const bridge =
-    session.space.active === 'business' ? 'Captain Jack’s Bridge' : `${session.assistant.name}'s AI`;
+  // Business is Captain Jack's; Personal is "Jack of all trades" (or the name the person gave him).
+  const bridge = session.space.active === 'business' ? 'Captain Jack’s Bridge' : session.assistant.title;
   const title = section ? labelFor(section, session.assistant, session.space.active) : bridge;
   const [crumbState, setCrumbs] = useState<CrumbState | null>(null);
   const crumbs = crumbState?.path === pathname ? crumbState : null;

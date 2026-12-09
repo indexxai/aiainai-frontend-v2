@@ -87,7 +87,7 @@ export function Sidebar({
         {logoSrc ? (
           // The design system stays framework-agnostic, so it uses a plain <img>.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoSrc} alt="Jack's AI" width={32} height={32} />
+          <img src={logoSrc} alt="" width={32} height={32} />
         ) : (
           <span className="as-avatar">ai</span>
         )}

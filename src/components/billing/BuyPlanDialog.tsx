@@ -10,7 +10,7 @@ export type { PlanOffer } from './checkout';
 const n = (x: number) => x.toLocaleString('en-US');
 const TERM = { month: 'a month', year: 'a year' } as const;
 
-/** "Get Jack Personal for a month", "Add a year of Jack Plus", "Upgrade to Jack Plus". */
+/** "Get Jack Plus for a month", "Add a year of Jack Power", "Upgrade to Jack Power". */
 export function offerTitle(o: PlanOffer) {
   const name = PLANS[o.plan].name;
   if (o.kind === 'upgrade') return `Upgrade to ${name}`;
@@ -122,7 +122,7 @@ export function BuyPlanDialog({
               <li>
                 <Icon name="check" size={16} />
                 {offer.kind === 'upgrade'
-                  ? `Plus starts the moment the payment goes through, and runs until ${until}, when Personal would have ended. You pay only the difference for that time.`
+                  ? `Power starts the moment the payment goes through, and runs until ${until}, when Plus would have ended. You pay only the difference for that time.`
                   : offer.kind === 'renew'
                     ? `Your plan now runs until ${until}.`
                     : 'Your plan starts the moment the payment goes through.'}
@@ -147,7 +147,7 @@ export function BuyPlanDialog({
                   <span>
                     Want more credits?{' '}
                     <button type="button" className="pl-link" onClick={() => onPick(plus)}>
-                      Switch to Plus
+                      Switch to Power
                     </button>
                     : {usd(plus.cents)} for {TERM[plus.interval]}, {n(plus.monthlyCredits)} credits every
                     month.

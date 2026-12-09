@@ -1,4 +1,5 @@
 import type { Schemas } from './client';
+import { planText } from '../plan-names';
 
 export type ApiError = Schemas['ApiErrorResponse']['error'];
 
@@ -10,7 +11,7 @@ export function toApiError(body: unknown): ApiError {
   if (err && typeof err.code === 'string' && typeof err.message === 'string') {
     return {
       code: err.code,
-      message: err.message,
+      message: planText(err.message),
       requestId: err.requestId ?? 'unknown',
       details: err.details,
     };

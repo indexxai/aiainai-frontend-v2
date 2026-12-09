@@ -279,7 +279,7 @@ export default function PersonalPage() {
                 cta: { href: '/signup', label: 'Start free' },
               },
               {
-                name: 'Personal',
+                name: 'Plus',
                 price: '$20',
                 per: 'a month',
                 lines: [
@@ -287,20 +287,16 @@ export default function PersonalPage() {
                   'Browser, Wallet and apps',
                   'Or $200 a year: 2 months free',
                 ],
-                cta: { href: BUY_PRO, label: 'Get Personal' },
+                cta: { href: BUY_PRO, label: 'Get Plus' },
                 main: true,
                 face: 'personal',
               },
               {
-                name: 'Plus',
+                name: 'Power',
                 price: '$50',
                 per: 'a month',
-                lines: [
-                  '7,500 credits every month',
-                  'Everything in Personal',
-                  'Or $500 a year: 2 months free',
-                ],
-                cta: { href: BUY_PLUS, label: 'Get Plus' },
+                lines: ['7,500 credits every month', 'Everything in Plus', 'Or $500 a year: 2 months free'],
+                cta: { href: BUY_PLUS, label: 'Get Power' },
               },
             ]}
           />

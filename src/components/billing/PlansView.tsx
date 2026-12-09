@@ -60,7 +60,7 @@ const PERSONAL: Array<{
     blurb: 'For people who rely on Jack all day.',
     features: [
       ['zap', '7,500 credits every month'],
-      ['check', 'Everything in Personal'],
+      ['check', 'Everything in Plus'],
       ['star', 'The most credits for each dollar'],
       ['circle-check', 'Pay by the month or the year. Nothing renews by itself'],
     ],
@@ -190,7 +190,7 @@ export function PlansView({
     ended && !paid
       ? 'Pay for a month or a year to get it back. Credits you bought are still yours.'
       : paid && paidUntil
-        ? `Nothing renews by itself. Add a month or a year before ${formatDay(paidUntil)} to keep it${current === 'pro' ? ', or move up to Plus for the time left' : ''}.`
+        ? `Nothing renews by itself. Add a month or a year before ${formatDay(paidUntil)} to keep it${current === 'pro' ? ', or move up to Power for the time left' : ''}.`
         : paid
           ? 'Your plan was set up by our team. When you run low, add credits.'
           : 'One payment each time: no subscription to cancel and no surprise charges. We remind you before it ends.';
@@ -290,7 +290,7 @@ export function PlansView({
                   </div>
                   <p className="pl-blurb">
                     {up
-                      ? `The difference for the time left on Personal. ${n(offer!.credits)} more credits now; then ${usd(PLANS.plus.month)} a month or ${usd(PLANS.plus.year)} a year.`
+                      ? `The difference for the time left on Plus. ${n(offer!.credits)} more credits now; then ${usd(PLANS.plus.month)} a month or ${usd(PLANS.plus.year)} a year.`
                       : isCurrent && p.key !== 'free'
                         ? `${n(spendable)} credits left. ${n(PLANS[p.key as PaidPlan].credits)} more on your next monthly refill.`
                         : p.blurb}
@@ -304,7 +304,7 @@ export function PlansView({
                       onClick={() => setConfirm(offer)}
                     >
                       {up
-                        ? `Upgrade to Plus for ${usd(offer.cents)}`
+                        ? `Upgrade to Power for ${usd(offer.cents)}`
                         : offer.kind === 'renew'
                           ? `Add a ${every} for ${usd(offer.cents)}`
                           : `Get ${PLANS[offer.plan].short} for ${usd(offer.cents)}`}

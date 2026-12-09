@@ -334,13 +334,13 @@ export const MaskCanvas = forwardRef<
   );
 });
 
-/** Upscale and Remove background are on Jack Personal (design: ImageFlow free-upscale). */
+/** Upscale and Remove background are on Jack Plus (design: ImageFlow free-upscale). */
 export function ProToolsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog
       open={open}
-      title="Large images are on Jack Personal"
-      description="On Jack Free you can make images up to 1024 px. Jack Personal lets you upscale large images and remove backgrounds — good for print and ads."
+      title="Large images are on Jack Plus"
+      description="On Jack Free you can make images up to 1024 px. Jack Plus lets you upscale large images and remove backgrounds — good for print and ads."
       width={480}
       onClose={onClose}
       footer={
@@ -349,7 +349,7 @@ export function ProToolsDialog({ open, onClose }: { open: boolean; onClose: () =
             Not now
           </Button>
           <a href="/settings/billing" className="as-btn primary">
-            See Jack Personal
+            See Jack Plus
           </a>
         </>
       }

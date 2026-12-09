@@ -16,7 +16,7 @@ export function SignUpForm() {
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
   // Came from a pricing button: say which plan they're about to buy.
-  const buying = next.includes('buy=plus') ? 'Jack Plus' : next.includes('buy=pro') ? 'Jack Personal' : null;
+  const buying = next.includes('buy=plus') ? 'Jack Power' : next.includes('buy=pro') ? 'Jack Plus' : null;
   const [name, setName] = useState('');
   const [email, setEmail] = useState(params.get('email') ?? '');
   const [password, setPassword] = useState('');

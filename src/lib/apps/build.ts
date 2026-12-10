@@ -9,6 +9,8 @@ export interface BuildHandlers {
   onStep?: (text: string) => void;
   onModel?: (e: { model: string; modelName: string; auto: boolean; credits: number }) => void;
   onNote?: (text: string) => void;
+  /** What Jack is thinking before he writes (new sites: a minute or more), in small pieces. */
+  onThinking?: (text: string) => void;
   onFileStart?: (path: string) => void;
   /** Jack is changing parts of a file that exists (the whole new file follows in onFileEnd). */
   onFileEdit?: (path: string) => void;
@@ -64,6 +66,7 @@ export async function buildApp(
       if (m.event === 'step') h.onStep?.(d.text);
       else if (m.event === 'model') h.onModel?.(d);
       else if (m.event === 'note') h.onNote?.(d.text);
+      else if (m.event === 'thinking') h.onThinking?.(d.text);
       else if (m.event === 'file-start') h.onFileStart?.(d.path);
       else if (m.event === 'file-edit') h.onFileEdit?.(d.path);
       else if (m.event === 'file-delta') h.onFileDelta?.(d.path, d.text);

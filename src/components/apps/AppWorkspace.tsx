@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
 import { buildApp, followBuild, type AppData } from '@/lib/apps/build';
@@ -19,7 +19,8 @@ import { PublishPanel } from './PublishPanel';
 import { visitUrl } from '@/lib/apps/publish';
 import { usePublishHost } from '@/lib/apps/usePublishHost';
 import { VoiceField } from '@/components/voice/Voice';
-import { Banner, Button, Icon, type IconName } from '@/ui';
+import { Banner, Button, Icon, cx, type IconName } from '@/ui';
+import { thoughtLine } from '@/lib/apps/thinking';
 import './apps.css';
 import './studio.css';
 
@@ -112,6 +113,8 @@ export function AppWorkspace({
   const [step, setStep] = useState('');
   /** When the build being followed started (after a reload the clock carries on from there). */
   const [since, setSince] = useState<number | null>(null);
+  /** What Jack is thinking before he writes (the latest part), so the first minute is not a still spinner. */
+  const [thinking, setThinking] = useState('');
   const building = live?.running ?? false;
   const stage: Stage = building
     ? 'building'
@@ -235,12 +238,17 @@ export function AppWorkspace({
     const ctrl = new AbortController();
     abort.current = ctrl;
     setStep('');
+    setThinking('');
     const outcome = await buildApp(
       app.id,
       opts.resume ? { resume: true } : { request: text, ...(images.length ? { images } : {}) },
       ctrl.signal,
       {
-        onStep: setStep,
+        onStep: (t) => {
+          setStep(t);
+          setThinking('');
+        },
+        onThinking: (t) => setThinking((x) => (x + t).slice(-800)),
         onNote: (t) => {
           said += t;
           setLive((s) => s && { ...s, note: s.note + t });
@@ -387,6 +395,7 @@ export function AppWorkspace({
       if (p) {
         setSince(new Date(p.startedAt).getTime());
         if (p.step) setStep(p.step);
+        setThinking(p.thinking ?? '');
         if (p.note) setLive((l) => l && { ...l, note: p.note });
         if (p.path) {
           const path = p.path;
@@ -572,6 +581,10 @@ export function AppWorkspace({
           )}
         </div>
       )
+    ) : building && !writing ? (
+      <div className="apw-blank apw-blank-think">
+        <ThinkingStages fresh noun={info.noun} thinking={thinking} since={since} big />
+      </div>
     ) : (
       <div className="apw-blank">
         <Icon
@@ -604,7 +617,12 @@ export function AppWorkspace({
     router.refresh();
   };
 
-  const idea = recallIdea(app.id);
+  // Kept in this browser only: the server renders without it, and so does the first render here.
+  const idea = useSyncExternalStore(
+    noSubscribe,
+    () => recallIdea(app.id),
+    () => '',
+  );
   const noun = info.noun;
   const est = credits.estimate;
   const balance = est?.balance ?? 0;
@@ -850,12 +868,26 @@ export function AppWorkspace({
                   </span>
                   <div>
                     {s.running ? (
-                      <p>
-                        <Icon name="loader-circle" size={14} className="as-spin" />{' '}
-                        {step ? <span className="jk-step">{step} · </span> : null}
-                        {writing ? `${editing ? 'Editing' : 'Writing'} ${writing}…` : 'Working on it…'}
-                        <BuildClock size={writing ? (files[writing]?.length ?? 0) : 0} since={since} />
-                      </p>
+                      <>
+                        <p>
+                          <Icon name="loader-circle" size={14} className="as-spin" />{' '}
+                          {step ? <span className="jk-step">{step} · </span> : null}
+                          {writing
+                            ? `${editing ? 'Editing' : 'Writing'} ${writing}…`
+                            : s.changed.length
+                              ? 'Working on it…'
+                              : 'Planning it…'}
+                          <BuildClock size={writing ? (files[writing]?.length ?? 0) : 0} since={since} />
+                        </p>
+                        {!writing && !s.changed.length && (
+                          <ThinkingStages
+                            fresh={!Object.keys(done).length}
+                            noun={info.noun}
+                            thinking={thinking}
+                            since={since}
+                          />
+                        )}
+                      </>
                     ) : i === 0 && brief ? (
                       <>
                         <p>I understood: {brief.summary} I built it.</p>
@@ -1226,14 +1258,7 @@ const toMap = (files: { path: string; content: string }[]) =>
  * that takes a few minutes never looks frozen. Mounted while a build runs, so it starts at zero.
  */
 function BuildClock({ size, since }: { size: number; since?: number | null }) {
-  const [mounted] = useState(() => Date.now());
-  const start = since && since < mounted ? since : mounted;
-  const [now, setNow] = useState(mounted);
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const secs = Math.floor((now - start) / 1000);
+  const secs = Math.floor(useElapsed(since));
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   return (
     <>
@@ -1248,6 +1273,100 @@ function BuildClock({ size, since }: { size: number; since?: number | null }) {
         </span>
       )}
     </>
+  );
+}
+
+/** For values read once from this browser's storage, which nothing here changes while open. */
+const noSubscribe = () => () => {};
+
+/**
+ * Seconds since `since` (or since this was first on screen), ticking every second. Counting starts
+ * after the page is on screen: the server's render and the browser's first one both show 0 (a page
+ * opened mid-build is rendered on the server too, and the two must match).
+ */
+function useElapsed(since: number | null | undefined): number {
+  const [clock, setClock] = useState<{ first: number; now: number } | null>(null);
+  useEffect(() => {
+    const tick = () =>
+      setClock((c) => {
+        const now = Date.now();
+        return { first: c?.first ?? now, now };
+      });
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, []);
+  if (!clock) return 0;
+  const start = since && since < clock.first ? since : clock.first;
+  return Math.max(0, (clock.now - start) / 1000);
+}
+
+/** What Jack works through before he writes, and roughly when (seconds into the build). */
+const STAGES = {
+  fresh: [
+    { at: 0, text: 'Reading your plan' },
+    { at: 8, text: 'Choosing colours and fonts' },
+    { at: 22, text: 'Sketching the layout of each page' },
+    { at: 40, text: 'Writing the words and example text' },
+    { at: 60, text: 'Getting ready to write the code' },
+  ],
+  change: [
+    { at: 0, text: 'Reading your request' },
+    { at: 6, text: 'Looking through the current files' },
+    { at: 15, text: 'Working out the change' },
+    { at: 30, text: 'Getting ready to write it' },
+  ],
+};
+
+/**
+ * The first minute of a new site is Jack thinking: no code yet. This shows where he is (by time,
+ * and his own latest thought when the model shares it) so the page never looks stuck.
+ */
+function ThinkingStages({
+  fresh,
+  noun,
+  thinking,
+  since,
+  big,
+}: {
+  fresh: boolean;
+  noun: string;
+  thinking: string;
+  since?: number | null;
+  big?: boolean;
+}) {
+  const secs = useElapsed(since);
+  const stages = fresh ? STAGES.fresh : STAGES.change;
+  const current = stages.reduce((n, s, i) => (secs >= s.at ? i : n), 0);
+  const thought = thoughtLine(thinking);
+  return (
+    <div className={cx('jk-think', big && 'big')} role="status" aria-live="polite">
+      {big && (
+        <p className="jk-think-title">
+          Jack is designing your {noun}. The code starts appearing in about a minute.
+        </p>
+      )}
+      <ol>
+        {stages.map((s, i) => (
+          <li key={s.text} className={i < current ? 'done' : i === current ? 'now' : undefined}>
+            <Icon
+              name={i < current ? 'check' : i === current ? 'loader-circle' : 'circle'}
+              size={14}
+              className={i === current ? 'as-spin' : undefined}
+            />
+            {s.text}
+          </li>
+        ))}
+      </ol>
+      {thought && (
+        <p className="jk-think-now">
+          <Icon name="sparkles" size={14} /> {thought}
+        </p>
+      )}
+    </div>
   );
 }
 

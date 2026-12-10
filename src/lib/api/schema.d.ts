@@ -2809,6 +2809,8 @@ export interface components {
             text: string;
             /** @description What Jack said about this step */
             note: string;
+            /** @description What Jack is thinking before he writes (the latest part) */
+            thinking: string;
             startedAt: string;
             /** @description When this was saved (about every 2 seconds while writing) */
             at: string;

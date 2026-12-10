@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type Schemas } from '@/lib/api/client';
 import { BuyPlanDialog, type PlanOffer } from '@/components/billing/BuyPlanDialog';
-import { PACKS, startCheckout, usd, type PlanKey } from '@/components/billing/checkout';
+import { PACKS, PLANS, startCheckout, usd, type PlanKey } from '@/components/billing/checkout';
 import { Banner, Icon } from '@/ui';
 
 type Estimate = Schemas['AppEstimateDto'];
@@ -69,7 +69,7 @@ export function CreditsShort({
   const [error, setError] = useState<string | null>(null);
   const returnTo = `/apps/${appId}`;
   const offers = billing?.offers ?? [];
-  // What adds credits now: Plus for the time left when on Personal, else a month of Personal.
+  // What adds credits now: Power for the time left when on Plus, else a month of Plus.
   // (Paying for more time on the same plan adds none today, so it isn't offered here.)
   const plan =
     offers.find((o) => o.kind === 'upgrade') ??
@@ -90,8 +90,8 @@ export function CreditsShort({
 
   const planLabel = plan
     ? plan.kind === 'upgrade'
-      ? `Upgrade to ${plan.label.replace('Jack ', '')} for ${usd(plan.cents)}`
-      : `Get ${plan.label.replace('Jack ', '')} for ${usd(plan.cents)}`
+      ? `Upgrade to ${PLANS[plan.plan].short} for ${usd(plan.cents)}`
+      : `Get ${PLANS[plan.plan].short} for ${usd(plan.cents)}`
     : '';
   const planNote = plan
     ? `${n(plan.credits)} credits now${needed > 0 ? `: this ${noun} and about ${Math.max(0, Math.floor(plan.credits / needed) - 1)} more like it` : ''}, then ${n(plan.monthlyCredits)} every month. Doesn’t renew by itself.`
@@ -204,7 +204,7 @@ export function CreditsShort({
       <div className="cr-options">
         {plan && (
           <div className="cr-opt main">
-            <b>{plan.label}</b>
+            <b>{PLANS[plan.plan].name}</b>
             <span className="cr-price">
               {usd(plan.cents)} <small>{plan.kind === 'upgrade' ? 'for the time left' : 'for a month'}</small>
             </span>
@@ -215,7 +215,7 @@ export function CreditsShort({
               disabled={off}
               onClick={() => setConfirm(plan)}
             >
-              {plan.kind === 'upgrade' ? 'Upgrade' : `Get ${plan.label.replace('Jack ', '')}`}
+              {plan.kind === 'upgrade' ? 'Upgrade' : `Get ${PLANS[plan.plan].short}`}
             </button>
           </div>
         )}

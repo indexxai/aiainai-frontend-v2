@@ -239,6 +239,8 @@ export function AppWorkspace({
     abort.current = ctrl;
     setStep('');
     setThinking('');
+    // A new build: its clock starts now, not when an earlier (followed) build started.
+    setSince(null);
     const outcome = await buildApp(
       app.id,
       opts.resume ? { resume: true } : { request: text, ...(images.length ? { images } : {}) },
@@ -1309,7 +1311,7 @@ const STAGES = {
   fresh: [
     { at: 0, text: 'Reading your plan' },
     { at: 8, text: 'Choosing colours and fonts' },
-    { at: 22, text: 'Sketching the layout of each page' },
+    { at: 22, text: 'Sketching the layout of each {part}' },
     { at: 40, text: 'Writing the words and example text' },
     { at: 60, text: 'Getting ready to write the code' },
   ],
@@ -1357,7 +1359,7 @@ function ThinkingStages({
               size={14}
               className={i === current ? 'as-spin' : undefined}
             />
-            {s.text}
+            {s.text.replace('{part}', noun === 'website' ? 'page' : 'screen')}
           </li>
         ))}
       </ol>

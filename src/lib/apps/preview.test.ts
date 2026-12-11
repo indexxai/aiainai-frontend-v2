@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPreview, resolveLink, resolvePage, sortPaths } from './preview';
+import { buildPreview, keepNavigation, resolveLink, resolvePage, sortPaths } from './preview';
 
 describe('resolveLink', () => {
   it('resolves relative links and ignores external ones', () => {
@@ -72,4 +72,44 @@ it('the injected link guard is valid JavaScript', () => {
   const html = buildPreview([{ path: 'index.html', content: '<head></head>' }])!;
   const code = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
   expect(() => new Function(code)).not.toThrow();
+});
+
+describe('pages that lead to other pages', () => {
+  it('keeps script moves to another page inside the preview', () => {
+    expect(keepNavigation("location.href = 'checkout.html';")).toBe("__jk.href= 'checkout.html';");
+    expect(keepNavigation('window.location.href="pay.html"')).toBe('__jk.href="pay.html"');
+    expect(keepNavigation("window.location = 'a.html'")).toBe("__jk.href= 'a.html'");
+    expect(keepNavigation("location.assign('b.html'); window.location.replace('c.html')")).toBe(
+      "__jk.assign('b.html'); __jk.replace('c.html')",
+    );
+    // Reading the address, comparing it, reloading and other names are left alone.
+    for (const js of [
+      'const q = location.search',
+      "if (location.href === 'x') location.reload()",
+      'let location = 1',
+      "myLocation.href = 'x'",
+      "text.replace('a', 'b')",
+      'location.hash = "#top"',
+    ])
+      expect(keepNavigation(js)).toBe(js);
+  });
+
+  it('rewrites the page, its scripts and onclick buttons, and adds the storage', () => {
+    const html = buildPreview([
+      {
+        path: 'cart.html',
+        content:
+          '<html><head></head><body><button onclick="location.href=\'checkout.html\'">Checkout</button><script>function next(){ window.location.href = "pay.html" }</script><script src="app.js"></script></body></html>',
+      },
+      {
+        path: 'app.js',
+        content: "document.querySelector('form').onsubmit = () => { location.assign('done.html') }",
+      },
+    ])!;
+    expect(html).toContain('onclick="__jk.href=\'checkout.html\'"');
+    expect(html).toContain('__jk.href= "pay.html"');
+    expect(html).toContain("__jk.assign('done.html')");
+    expect(html).toContain('jkstore:');
+    expect(html.indexOf('jkstore:')).toBeLessThan(html.indexOf('<button'));
+  });
 });

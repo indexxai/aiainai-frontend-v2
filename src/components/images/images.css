@@ -94,6 +94,52 @@
   flex-direction: column;
   gap: 20px;
 }
+.is-files {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+.is-files:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+.is-files:focus-visible {
+  outline: 2px solid var(--ink-muted);
+  outline-offset: 2px;
+}
+.is-files-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--tool-image);
+}
+.is-files-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.is-files-name {
+  font: 500 14px/20px var(--font-sans);
+}
+.is-files-hint {
+  font: 400 12px/16px var(--font-sans);
+  color: var(--ink-muted);
+}
+.is-files > svg:last-child {
+  color: var(--ink-muted);
+}
 .is-row {
   display: flex;
   align-items: center;

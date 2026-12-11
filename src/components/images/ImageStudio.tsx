@@ -321,6 +321,17 @@ export function ImageStudio({
               />
             ) : (
               <>
+                {/* All images, from the left panel too (the header with its button is hidden on phones). */}
+                <Link href="/image/all" className="is-files">
+                  <span className="is-files-icon" aria-hidden>
+                    <Icon name="folder" size={18} />
+                  </span>
+                  <span className="is-files-text">
+                    <span className="is-files-name">Files</span>
+                    <span className="is-files-hint">All the pictures you have made</span>
+                  </span>
+                  <Icon name="chevron-right" size={16} />
+                </Link>
                 <div className="is-row">
                   <label htmlFor="is-prompt" className="is-label">
                     What should the picture show?

@@ -7,20 +7,33 @@ export type ImageItem = Schemas['ImageItemDto'];
 export type ImageRatio = ImageBatch['ratio'];
 export type ImageStyle = ImageBatch['style'];
 
-export const RATIOS: { value: ImageRatio; label: string; w: number; h: number }[] = [
-  { value: '1:1', label: '1:1', w: 14, h: 14 },
-  { value: '16:9', label: '16:9', w: 20, h: 12 },
-  { value: '9:16', label: '9:16', w: 11, h: 18 },
-  { value: '4:3', label: '4:3', w: 17, h: 13 },
-  { value: '3:2', label: '3:2', w: 18, h: 12 },
+/** Picture shapes, named and explained for someone who has never made one (what each is good for). */
+export const RATIOS: {
+  value: ImageRatio;
+  label: string;
+  name: string;
+  hint: string;
+  w: number;
+  h: number;
+}[] = [
+  { value: '1:1', label: '1:1', name: 'Square', hint: 'Instagram and Facebook posts', w: 14, h: 14 },
+  { value: '16:9', label: '16:9', name: 'Wide', hint: 'Website banners, YouTube, slides', w: 20, h: 12 },
+  { value: '9:16', label: '9:16', name: 'Tall', hint: 'Stories, Reels, phone wallpaper', w: 11, h: 18 },
+  { value: '4:3', label: '4:3', name: 'Classic', hint: 'Presentations and blog pictures', w: 17, h: 13 },
+  { value: '3:2', label: '3:2', name: 'Photo', hint: 'Printed photos and cards', w: 18, h: 12 },
 ];
 
-export const STYLES: { value: ImageStyle; label: string }[] = [
-  { value: 'photo', label: 'Photo' },
-  { value: 'illustration', label: 'Illustration' },
-  { value: '3d', label: '3D render' },
-  { value: 'flat', label: 'Flat vector' },
-  { value: 'none', label: 'None' },
+/** The look of the picture, each with one line saying what it will look like. */
+export const STYLES: { value: ImageStyle; label: string; hint: string }[] = [
+  { value: 'photo', label: 'Photo', hint: 'Looks like a real photo taken with a camera.' },
+  { value: 'illustration', label: 'Drawing', hint: 'A hand-drawn style, like in a magazine or book.' },
+  { value: '3d', label: '3D', hint: 'Soft and rounded, like an animated film.' },
+  {
+    value: 'flat',
+    label: 'Simple graphic',
+    hint: 'Flat colours and simple shapes, good for posters and icons.',
+  },
+  { value: 'none', label: 'Let Jack choose', hint: 'Jack picks the look that suits your description.' },
 ];
 
 export const COUNTS = [1, 2, 4] as const;

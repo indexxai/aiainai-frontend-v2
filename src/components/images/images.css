@@ -142,8 +142,9 @@
 }
 .is-prompt-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 4px 16px;
   margin-top: 8px;
   font: 500 13px/20px var(--font-sans);
 }
@@ -186,7 +187,8 @@
   gap: 8px;
 }
 .is-ratio {
-  height: 52px;
+  height: 56px;
+  padding: 0 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -669,21 +671,85 @@
 .is-prompt-foot input + .as-btn {
   margin-left: 0;
 }
+/* Example pictures (up to four), each with what to copy from it. */
+.is-refs {
+  list-style: none;
+  margin: -8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
 .is-ref {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 8px;
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
-.is-ref img {
-  width: 48px;
-  height: 48px;
+.is-ref-pic {
+  position: relative;
   flex: none;
+}
+.is-ref img {
+  display: block;
+  width: 52px;
+  height: 52px;
   border-radius: 6px;
   object-fit: cover;
+}
+.is-ref-n {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--surface, #111);
+  font: 600 11px/20px var(--font-sans);
+  text-align: center;
+}
+.is-ref-use {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--ink-muted);
+}
+.is-ref-use select {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: 500 12px/16px var(--font-sans);
+}
+.is-ref-hint {
+  font: 400 12px/16px var(--font-sans);
+  color: var(--ink-faint);
+}
+/* A plain-words hint under a setting, for people new to AI pictures. */
+.is-help {
+  margin: 8px 0 0;
+  font: 400 12px/17px var(--font-sans);
+  color: var(--ink-muted);
+}
+.is-prompt + .is-help,
+.is-refs + .is-help {
+  margin-top: -12px;
+}
+/* The Generate button right under the description (the one at the bottom stays too). */
+.is-go-top {
+  flex: none;
+  align-self: stretch;
+  justify-content: center;
+  min-height: 40px;
+}
+.is-kv-line {
+  display: block;
 }
 .is-ref-body {
   flex: 1;
@@ -802,12 +868,8 @@
   gap: 8px;
 }
 .is-ref img {
-  width: 40px;
-  height: 40px;
-}
-.is-ref .as-tabs.segmented .as-tab {
-  padding-left: 10px;
-  padding-right: 10px;
+  width: 44px;
+  height: 44px;
 }
 
 /* Narrow screens: once there are results, show them above the form */

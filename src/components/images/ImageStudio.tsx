@@ -24,8 +24,10 @@ import {
   EditPanel,
   ImprovedPrompt,
   MaskCanvas,
+  MAX_REFERENCES,
   ProToolsDialog,
-  ReferenceRow,
+  REF_USES,
+  ReferenceList,
   TOOL_TEXT,
   uploadReference,
   type MaskHandle,
@@ -38,6 +40,9 @@ type Caps = Schemas['ImageCapabilitiesDto'];
 type ToolKind = 'edit' | 'upscale' | 'cutout';
 
 const POLL_MS = 1500;
+
+/** The example pictures a batch used (older batches, and older servers, only have `reference`). */
+const refsOf = (b: ImageBatch) => (b.references?.length ? b.references : b.reference ? [b.reference] : []);
 
 /**
  * AI Image studio (design: ImageFlow): settings on the left, the image in the middle,
@@ -77,7 +82,7 @@ export function ImageStudio({
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
   /* Extras: reference, improve prompt, edit, variations, upscale, remove background */
-  const [reference, setReference] = useState<Reference | null>(null);
+  const [references, setReferences] = useState<Reference[]>([]);
   const [refError, setRefError] = useState('');
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -139,7 +144,7 @@ export function ImageStudio({
 
   // With a reference image, Auto uses the model that takes an image as input.
   const target: { name: string; credits: number } | null =
-    reference && model === 'auto' ? caps.editModel : modelFor(menu, model, style);
+    references.length && model === 'auto' ? caps.editModel : modelFor(menu, model, style);
   const cost = (target?.credits ?? 0) * count;
   const enough = credits >= cost;
   const canApplyEdit =
@@ -158,7 +163,12 @@ export function ImageStudio({
         hd,
         style,
         negative: negative.trim() || undefined,
-        reference: reference ? { id: reference.id, use: reference.use } : undefined,
+        // One picture goes as `reference`, which every backend version accepts.
+        ...(references.length === 1
+          ? { reference: { id: references[0]!.id, use: references[0]!.use } }
+          : references.length > 1
+            ? { references: references.map((r) => ({ id: r.id, use: r.use })) }
+            : {}),
       },
     });
     setBusy(false);
@@ -171,15 +181,34 @@ export function ImageStudio({
     router.push(`/image/${data.id}`);
   };
 
-  const pickReference = async (file: File | undefined) => {
-    if (!file) return;
+  // Up to four example pictures; extra ones beyond the free places are left out (and said so).
+  const pickReferences = async (list: FileList | null) => {
+    const files = [...(list ?? [])];
+    if (!files.length) return;
     setRefError('');
+    const room = MAX_REFERENCES - references.length;
+    const take = files.slice(0, Math.max(0, room));
+    const errors: string[] = [];
+    if (files.length > room)
+      errors.push(
+        room > 0
+          ? `Only ${MAX_REFERENCES} example pictures fit, so ${files.length - room} ${files.length - room > 1 ? 'were' : 'was'} left out.`
+          : `You already have ${MAX_REFERENCES} example pictures. Remove one to add another.`,
+      );
     setUploading(true);
-    const r = await uploadReference(file);
+    for (const file of take) {
+      const r = await uploadReference(file);
+      if (r.error) errors.push(r.error);
+      else if (r.ref) {
+        const ref = r.ref;
+        setReferences((now) => (now.length < MAX_REFERENCES ? [...now, ref] : now));
+      }
+    }
     setUploading(false);
-    if (r.error) setRefError(r.error);
-    else if (r.ref) setReference(r.ref);
+    if (errors.length) setRefError(errors.join(' '));
   };
+  const canGenerate = prompt.trim().length >= 3 && enough && !!target;
+  const generateLabel = generating ? 'Generating…' : batch ? 'Generate again' : 'Generate';
 
   const improve = async () => {
     if (!prompt.trim()) {
@@ -294,7 +323,7 @@ export function ImageStudio({
               <>
                 <div className="is-row">
                   <label htmlFor="is-prompt" className="is-label">
-                    Describe your image
+                    What should the picture show?
                   </label>
                   <ModelPicker
                     menu={menu}
@@ -311,7 +340,7 @@ export function ImageStudio({
                       ref={promptRef}
                       rows={4}
                       maxLength={MAX_PROMPT}
-                      placeholder="What do you want to see? Describe the subject, setting, light and style."
+                      placeholder="For example: a cup of chai on a wooden table by a window, soft morning light"
                       value={prompt}
                       onChange={(e) => setPrompt(e.target.value)}
                       onKeyDown={(e) => {
@@ -320,13 +349,6 @@ export function ImageStudio({
                       }}
                     />
                   </VoiceField>
-                  {reference && (
-                    <ReferenceRow
-                      reference={reference}
-                      onUse={(use) => setReference({ ...reference, use })}
-                      onRemove={() => setReference(null)}
-                    />
-                  )}
                   {refError && (
                     <div className="is-ref-error" role="alert">
                       <Icon name="circle-alert" size={14} /> {refError}
@@ -338,19 +360,24 @@ export function ImageStudio({
                         <Button
                           size="sm"
                           variant="ghost"
-                          icon="image"
+                          icon="image-plus"
                           loading={uploading}
+                          disabled={references.length >= MAX_REFERENCES}
                           onClick={() => fileInput.current?.click()}
+                          title="Add up to 4 pictures for Jack to copy from"
                         >
-                          Reference
+                          {references.length
+                            ? `Add picture (${references.length}/${MAX_REFERENCES})`
+                            : 'Add pictures'}
                         </Button>
                         <input
                           ref={fileInput}
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
+                          multiple
                           hidden
                           onChange={(e) => {
-                            void pickReference(e.target.files?.[0]);
+                            void pickReferences(e.target.files);
                             e.target.value = '';
                           }}
                         />
@@ -363,13 +390,38 @@ export function ImageStudio({
                       disabled={improved?.text === null}
                       onClick={() => void improve()}
                     >
-                      Improve prompt
+                      Improve it
                     </Button>
                     <span className="is-chars">
                       {prompt.length} / {MAX_PROMPT.toLocaleString('en-US')}
                     </span>
                   </div>
                 </div>
+                <p className="is-help">
+                  Tip: say what is in the picture, where it is, and the feeling you want. Simple words are
+                  fine.
+                </p>
+                <ReferenceList
+                  references={references}
+                  onUse={(id, use) => setReferences((rs) => rs.map((r) => (r.id === id ? { ...r, use } : r)))}
+                  onRemove={(id) => setReferences((rs) => rs.filter((r) => r.id !== id))}
+                />
+                {references.length > 0 && (
+                  <p className="is-help">
+                    Jack uses {references.length > 1 ? 'these pictures' : 'this picture'} as a guide, not a
+                    copy. Pick what to copy from each one.
+                  </p>
+                )}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  icon="sparkles"
+                  className="is-go-top"
+                  loading={busy || generating}
+                  disabled={!canGenerate}
+                >
+                  {generateLabel}
+                </Button>
                 {improved && (
                   <ImprovedPrompt
                     text={improved.text}
@@ -388,7 +440,7 @@ export function ImageStudio({
                 )}
 
                 <fieldset className="is-field">
-                  <legend className="is-label">Shape</legend>
+                  <legend className="is-label">Picture shape</legend>
                   <div className="is-ratios">
                     {RATIOS.map((r) => (
                       <button
@@ -396,43 +448,25 @@ export function ImageStudio({
                         type="button"
                         className={cx('is-ratio', ratio === r.value && 'on')}
                         aria-pressed={ratio === r.value}
+                        aria-label={`${r.name} (${r.label}): ${r.hint}`}
+                        title={r.hint}
                         onClick={() => setRatio(r.value)}
                       >
                         <span className="box" style={{ width: r.w, height: r.h }} aria-hidden />
-                        {r.label}
+                        {r.name}
                       </button>
                     ))}
                   </div>
+                  <p className="is-help">
+                    {(() => {
+                      const r = RATIOS.find((x) => x.value === ratio)!;
+                      return `${r.name} (${r.label}) · good for ${r.hint}.`;
+                    })()}
+                  </p>
                 </fieldset>
 
-                <div className="is-two">
-                  <div>
-                    <div className="is-label">How many</div>
-                    <Tabs
-                      variant="segmented"
-                      label="How many"
-                      value={String(count)}
-                      onChange={(v) => setCount(Number(v))}
-                      items={COUNTS.map((c) => ({ value: String(c), label: String(c) }))}
-                    />
-                  </div>
-                  <div>
-                    <div className="is-label">Size</div>
-                    <Tabs
-                      variant="segmented"
-                      label="Size"
-                      value={hd ? 'hd' : 'standard'}
-                      onChange={(v) => setHd(v === 'hd')}
-                      items={[
-                        { value: 'standard', label: 'Standard' },
-                        { value: 'hd', label: 'HD' },
-                      ]}
-                    />
-                  </div>
-                </div>
-
                 <fieldset className="is-field">
-                  <legend className="is-label">Style</legend>
+                  <legend className="is-label">Look</legend>
                   <div className="is-styles">
                     {STYLES.map((s) => (
                       <Chip
@@ -445,18 +479,53 @@ export function ImageStudio({
                       </Chip>
                     ))}
                   </div>
+                  <p className="is-help">{STYLES.find((s) => s.value === style)?.hint}</p>
                 </fieldset>
 
                 <div className="is-field">
+                  <div className="is-label">How many pictures</div>
+                  <Tabs
+                    variant="segmented"
+                    label="How many pictures"
+                    value={String(count)}
+                    onChange={(v) => setCount(Number(v))}
+                    items={COUNTS.map((c) => ({ value: String(c), label: String(c) }))}
+                  />
+                  <p className="is-help">
+                    More pictures give you more to choose from.{' '}
+                    {target ? `Each one uses about ${target.credits} credits.` : 'Each one uses credits.'}
+                  </p>
+                </div>
+
+                <div className="is-field">
+                  <div className="is-label">Quality</div>
+                  <Tabs
+                    variant="segmented"
+                    label="Quality"
+                    value={hd ? 'hd' : 'standard'}
+                    onChange={(v) => setHd(v === 'hd')}
+                    items={[
+                      { value: 'standard', label: 'Normal' },
+                      { value: 'hd', label: 'Extra sharp (HD)' },
+                    ]}
+                  />
+                  <p className="is-help">
+                    {hd
+                      ? 'Bigger and sharper, for printing or large screens. Takes a little longer.'
+                      : 'Good for social media, websites and messages.'}
+                  </p>
+                </div>
+
+                <div className="is-field">
                   <label htmlFor="is-neg" className="is-label">
-                    Leave out <span className="muted">(optional)</span>
+                    Anything to keep out? <span className="muted">(optional)</span>
                   </label>
                   <VoiceField value={negative} onChange={setNegative} maxLength={300}>
                     <input
                       id="is-neg"
                       className="is-input"
                       maxLength={300}
-                      placeholder="e.g. text, people, clutter"
+                      placeholder="For example: words, people, a messy background"
                       value={negative}
                       onChange={(e) => setNegative(e.target.value)}
                     />
@@ -510,9 +579,9 @@ export function ImageStudio({
                 variant="primary"
                 icon="sparkles"
                 loading={busy || generating}
-                disabled={prompt.trim().length < 3 || !enough || !target}
+                disabled={!canGenerate}
               >
-                {generating ? 'Generating…' : batch ? 'Generate again' : 'Generate'}
+                {generateLabel}
               </Button>
             )}
           </div>
@@ -760,16 +829,16 @@ export function ImageStudio({
                   </dd>
                 </div>
               )}
-              {batch.reference && (
+              {refsOf(batch).length > 0 && (
                 <div>
-                  <dt>Reference</dt>
+                  <dt>{refsOf(batch).length > 1 ? 'Example pictures' : 'Example picture'}</dt>
                   <dd>
-                    {batch.reference.name} ·{' '}
-                    {batch.reference.use === 'style'
-                      ? 'Style'
-                      : batch.reference.use === 'layout'
-                        ? 'Layout'
-                        : 'Subject'}
+                    {refsOf(batch).map((r, i) => (
+                      <span key={i} className="is-kv-line">
+                        {refsOf(batch).length > 1 ? `${i + 1}. ` : ''}
+                        {r.name} · {REF_USES.find((u) => u.value === r.use)?.label}
+                      </span>
+                    ))}
                   </dd>
                 </div>
               )}

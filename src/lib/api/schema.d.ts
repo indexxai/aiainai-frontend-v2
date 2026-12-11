@@ -2220,7 +2220,10 @@ export interface components {
             style?: "photo" | "illustration" | "3d" | "flat" | "none";
             /** @description Things to leave out */
             negative?: string;
+            /** @description One reference (older clients); use references */
             reference?: components["schemas"]["ReferenceInputDto"];
+            /** @description Up to 4 reference images, in order, each with what it should guide */
+            references?: components["schemas"]["ReferenceInputDto"][];
         };
         ImageItemDto: {
             index: number;
@@ -2270,7 +2273,10 @@ export interface components {
             kind: "generate" | "variations" | "edit" | "upscale" | "cutout";
             /** @description The image this was made from */
             source: components["schemas"]["ImageSourceDto"] | null;
+            /** @description The first reference image */
             reference: components["schemas"]["ImageReferenceDto"] | null;
+            /** @description Every reference image used, in order */
+            references: components["schemas"]["ImageReferenceDto"][];
             error: components["schemas"]["ImageErrorDto"] | null;
             createdAt: string;
             updatedAt: string;

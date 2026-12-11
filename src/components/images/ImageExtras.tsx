@@ -9,11 +9,18 @@ export type Reference = Schemas['ReferenceDto'] & { preview: string; use: 'style
 
 const REF_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_REF = 20 * 1024 * 1024;
-const REF_USES = [
-  { value: 'style', label: 'Style' },
-  { value: 'layout', label: 'Layout' },
-  { value: 'subject', label: 'Subject' },
+/** What Jack should take from an example picture, in plain words. */
+export const REF_USES: { value: Reference['use']; label: string; hint: string }[] = [
+  { value: 'style', label: 'Colours & mood', hint: 'Copy its colours, light and feel' },
+  { value: 'layout', label: 'Layout & angle', hint: 'Copy where things are and the camera angle' },
+  {
+    value: 'subject',
+    label: 'This thing or person',
+    hint: 'Keep this object, product or person in the picture',
+  },
 ];
+/** How many example pictures one image can use. */
+export const MAX_REFERENCES = 4;
 
 /** Upload a reference image (design: ImageFlow reference / reference-error). */
 export async function uploadReference(file: File): Promise<{ ref?: Reference; error?: string }> {
@@ -40,31 +47,56 @@ export async function uploadReference(file: File): Promise<{ ref?: Reference; er
   }
 }
 
-export function ReferenceRow({
-  reference,
+/**
+ * Example pictures (up to four) for Jack to copy from, each with what to copy: its colours and
+ * mood, its layout, or the thing in it.
+ */
+export function ReferenceList({
+  references,
   onUse,
   onRemove,
 }: {
-  reference: Reference;
-  onUse: (u: Reference['use']) => void;
-  onRemove: () => void;
+  references: Reference[];
+  onUse: (id: string, u: Reference['use']) => void;
+  onRemove: (id: string) => void;
 }) {
+  if (!references.length) return null;
   return (
-    <div className="is-ref">
-      {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file */}
-      <img src={reference.preview} alt="Reference image" />
-      <span className="is-ref-body">
-        <span className="is-ref-name">{reference.name}</span>
-        <Tabs
-          variant="segmented"
-          label="Use the reference for"
-          items={REF_USES}
-          value={reference.use}
-          onChange={(v) => onUse(v as Reference['use'])}
-        />
-      </span>
-      <IconButton icon="x" size="sm" label="Remove reference" onClick={onRemove} />
-    </div>
+    <ol className="is-refs" aria-label="Example pictures">
+      {references.map((r, i) => (
+        <li key={r.id} className="is-ref">
+          <span className="is-ref-pic">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file */}
+            <img src={r.preview} alt={`Example picture ${i + 1}`} />
+            {references.length > 1 && <span className="is-ref-n">{i + 1}</span>}
+          </span>
+          <span className="is-ref-body">
+            <span className="is-ref-name">{r.name}</span>
+            <label className="is-ref-use">
+              <span>Copy its</span>
+              <select
+                value={r.use}
+                aria-label={`What to copy from example picture ${i + 1}`}
+                onChange={(e) => onUse(r.id, e.target.value as Reference['use'])}
+              >
+                {REF_USES.map((u) => (
+                  <option key={u.value} value={u.value}>
+                    {u.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="is-ref-hint">{REF_USES.find((u) => u.value === r.use)?.hint}</span>
+          </span>
+          <IconButton
+            icon="x"
+            size="sm"
+            label={`Remove example picture ${i + 1}`}
+            onClick={() => onRemove(r.id)}
+          />
+        </li>
+      ))}
+    </ol>
   );
 }
 

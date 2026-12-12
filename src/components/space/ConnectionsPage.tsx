@@ -1,6 +1,7 @@
 'use client';
 import { useJack } from '@/lib/assistant';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useShellCrumbs } from '@/components/shell/crumbs';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Badge, Banner, Button, Icon, cx, type IconName } from '@/ui';
 import { api, type Schemas } from '@/lib/api/client';
@@ -45,6 +46,12 @@ export function ConnectionsPage({
 }) {
   const jack = useJack();
   const router = useRouter();
+  // Connections lives in Settings.
+  useShellCrumbs({
+    path: usePathname(),
+    items: [{ label: 'Settings', href: '/settings' }, { label: 'Connections' }],
+    back: '/settings',
+  });
   const [list, setList] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');

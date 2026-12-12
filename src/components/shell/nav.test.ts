@@ -58,6 +58,11 @@ describe('navigation', () => {
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('jack');
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('captain');
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('files');
+    // Wallet and Connections open from Settings, which stays lit on their pages.
+    expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('wallet');
+    expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('connections');
+    expect(isActive(FOOTER_NAV[0]!, '/wallet')).toBe(true);
+    expect(isActive(FOOTER_NAV[0]!, '/connections')).toBe(true);
     expect(SIDEBAR_NAV.map((s) => s.label).slice(0, 2)).toEqual(['Chats', 'Activity']);
   });
 

@@ -60,6 +60,26 @@ export default async function SettingsPage() {
             Open
           </Link>
         </div>
+        <div className="st-row">
+          <div className="st-l">
+            <h3 className="st-t">Wallet</h3>
+            <p className="st-d">
+              How Jack pays for things: your card, spending limits, blocked sites and receipts.
+            </p>
+          </div>
+          <Link href="/wallet" className="as-btn secondary sm">
+            Open
+          </Link>
+        </div>
+        <div className="st-row">
+          <div className="st-l">
+            <h3 className="st-t">Connections</h3>
+            <p className="st-d">Apps Jack can use for you, like Gmail, Google Calendar, Drive and Slack.</p>
+          </div>
+          <Link href="/connections" className="as-btn secondary sm">
+            Open
+          </Link>
+        </div>
       </section>
       <section className="st-card" aria-labelledby="st-models">
         <div className="st-row">
@@ -77,7 +97,7 @@ export default async function SettingsPage() {
       </section>
       <p className="st-note">
         Profile, password and notification settings are coming soon. To change your password now, use “Forgot
-        password” on the sign-in page. Apps you connect are in <Link href="/connections">Connections</Link>.
+        password” on the sign-in page.
       </p>
     </Page>
   );

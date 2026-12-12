@@ -2,6 +2,8 @@
 import { useJack } from '@/lib/assistant';
 import Link from 'next/link';
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { useShellCrumbs } from '@/components/shell/crumbs';
 import { Badge, Banner, Button, Chip, Dialog, Field, Icon } from '@/ui';
 import { api, type Schemas } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
@@ -61,6 +63,12 @@ export function WalletPage({
   space: 'personal' | 'business';
 }) {
   const jack = useJack();
+  // Wallet lives in Settings.
+  useShellCrumbs({
+    path: usePathname(),
+    items: [{ label: 'Settings', href: '/settings' }, { label: 'Wallet' }],
+    back: '/settings',
+  });
   const [w, setW] = useState(initial);
   const [limits, setLimits] = useState(() => ({
     perPurchase: money(initial.perPurchase),

@@ -41,10 +41,10 @@ export const MAIN_NAV: Section[] = [
 /**
  * Hidden from the sidebar for now: the two Jacks' items (the logo and name at the top left open
  * Jack's home instead, and the Personal / Business switch in the header changes space) and Files
- * (still reachable at /files and from the phone's More sheet). Wallet and Connections open from
- * Settings, which stays highlighted on their pages.
+ * (still reachable at /files and from the phone's More sheet). Wallet, Connections and Memory
+ * open from Settings, which stays highlighted on their pages.
  */
-export const HIDDEN_NAV = new Set(['jack', 'captain', 'files', 'wallet', 'connections']);
+export const HIDDEN_NAV = new Set(['jack', 'captain', 'files', 'wallet', 'connections', 'memory']);
 
 /** What the sidebar shows. */
 export const SIDEBAR_NAV: Section[] = MAIN_NAV.filter((s) => !HIDDEN_NAV.has(s.id));
@@ -68,7 +68,6 @@ export const PHONE_MORE: Section[] = [
   { id: 'apps', label: 'Websites & apps', href: '/apps', icon: 'code' },
   { id: 'image', label: 'Image', href: '/image', icon: 'image' },
   { id: 'files', label: 'Files', href: '/files', icon: 'paperclip' },
-  { id: 'memory', label: 'Memory', href: '/memory', icon: 'brain' },
 ];
 
 export const PHONE_MORE_ROWS: Section[] = [
@@ -117,8 +116,9 @@ export function isActive(section: Section, pathname: string, space?: 'personal' 
   if (current.id === 'captain-soon') return section.space === 'business';
   // The two Jacks: Jack's pages, in their own space.
   if (section.space) return section.space === space && (current.id === 'home' || JACK_IDS.has(current.id));
-  // Billing, Wallet and Connections live under Settings in the sidebar.
-  if (section.id === 'settings' && ['billing', 'wallet', 'connections'].includes(current.id)) return true;
+  // Billing, Wallet, Connections and Memory live under Settings in the sidebar.
+  if (section.id === 'settings' && ['billing', 'wallet', 'connections', 'memory'].includes(current.id))
+    return true;
   // Conversations, Research and Jack's browser belong to Jack.
   if (section.id === 'home' && JACK_IDS.has(current.id)) return true;
   return current.id === section.id;

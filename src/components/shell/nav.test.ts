@@ -63,6 +63,8 @@ describe('navigation', () => {
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('connections');
     expect(isActive(FOOTER_NAV[0]!, '/wallet')).toBe(true);
     expect(isActive(FOOTER_NAV[0]!, '/connections')).toBe(true);
+    expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('memory');
+    expect(isActive(FOOTER_NAV[0]!, '/memory')).toBe(true);
     expect(SIDEBAR_NAV.map((s) => s.label).slice(0, 2)).toEqual(['Chats', 'Activity']);
   });
 

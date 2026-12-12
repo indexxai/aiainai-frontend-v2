@@ -174,22 +174,23 @@ function PictureActions({ p, name, onChange }: { p: Picture; name: string; onCha
   };
   return (
     <div className="cpx-actions" role="group" aria-label={`What to do with ${name}`}>
+      {/* Icons only; each name is its label and shows as a tooltip on hover or focus. */}
       <button
         type="button"
-        className="cpx-act"
+        className={cx('cpx-act', copy === 'done' && 'done')}
         onClick={async () => flash((await copyPicture(p.url!)) ? 'done' : 'failed')}
       >
-        <Icon name={copy === 'done' ? 'check' : 'copy'} size={14} />
-        {copy === 'done' ? 'Copied' : 'Copy'}
+        <Icon name={copy === 'done' ? 'check' : 'copy'} size={16} />
+        <span className="cpx-tip">{copy === 'done' ? 'Copied' : 'Copy'}</span>
       </button>
       <a className="cpx-act" href={`${p.url}?download=1`} download>
-        <Icon name="download" size={14} />
-        Download
+        <Icon name="download" size={16} />
+        <span className="cpx-tip">Download</span>
       </a>
       {onChange && (
         <button type="button" className="cpx-act" onClick={onChange}>
-          <Icon name="wand-sparkles" size={14} />
-          Change
+          <Icon name="wand-sparkles" size={16} />
+          <span className="cpx-tip">Change</span>
         </button>
       )}
       {copy === 'failed' && (

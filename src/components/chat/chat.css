@@ -1166,21 +1166,54 @@ a.jp-card:focus-visible {
   gap: 4px;
 }
 .cpx-act {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
   border-radius: 8px;
-  background: var(--surface-raised);
-  color: var(--ink);
-  font: 500 13px/18px var(--font-sans);
+  background: transparent;
+  color: var(--ink-muted);
   text-decoration: none;
   cursor: pointer;
 }
-.cpx-act:hover {
-  background: var(--surface-hover);
+.cpx-act:hover,
+.cpx-act.done {
+  color: var(--ink);
+}
+/* The button's name: a tooltip above it on hover or keyboard focus. */
+.cpx-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  padding: 4px 8px;
+  border: 1px solid var(--tip-line);
+  border-radius: var(--radius-sm);
+  background: var(--tip-bg);
+  color: var(--tip-ink);
+  font: 500 12px/16px var(--font-sans);
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+  z-index: 5;
+}
+.cpx-act:hover .cpx-tip,
+.cpx-act:focus-visible .cpx-tip,
+.cpx-act.done .cpx-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cpx-tip {
+    transition: none;
+  }
 }
 .cpx-act:focus-visible {
   outline: 2px solid var(--focus);
@@ -1223,9 +1256,6 @@ a.jp-card:focus-visible {
   }
   .cpx-grid.many {
     gap: 8px;
-  }
-  .cpx-grid.many .cpx-act {
-    padding: 0 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

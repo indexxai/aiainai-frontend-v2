@@ -66,3 +66,14 @@ describe('Switch', () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 });
+
+describe('Sidebar home link', () => {
+  it('makes the logo and name a link to the home page, in both sizes', () => {
+    const { unmount } = render(<Sidebar productName="Jack of all trades" items={[]} homeHref="/" />);
+    expect(screen.getByRole('link', { name: /Jack of all trades/ }).getAttribute('href')).toBe('/');
+    unmount();
+    const rail = render(<Sidebar rail productName="Jack of all trades" items={[]} homeHref="/" />);
+    expect(screen.getByRole('link', { name: /Jack of all trades home/ }).getAttribute('href')).toBe('/');
+    rail.unmount();
+  });
+});

@@ -41,6 +41,8 @@ export interface SidebarProps {
   onExpand?: () => void;
   linkAs?: LinkLike;
   className?: string;
+  /** Where the logo and product name lead (the home page). Left out: they are not a link. */
+  homeHref?: string;
 }
 
 function NavItem({ entry, rail, Link }: { entry: NavEntry; rail?: boolean; Link: LinkLike }) {
@@ -87,19 +89,32 @@ export function Sidebar({
   onExpand,
   linkAs = PlainLink,
   className,
+  homeHref,
 }: SidebarProps) {
   const Link = linkAs;
+  const brand = (
+    <>
+      {logoSrc ? (
+        // The design system stays framework-agnostic, so it uses a plain <img>.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logoSrc} alt="" width={32} height={32} />
+      ) : (
+        <span className="as-avatar">ai</span>
+      )}
+      {!rail && <span className="name">{productName}</span>}
+    </>
+  );
   return (
     <nav className={cx('as-sidebar', rail && 'rail', className)} aria-label="Main">
       <div className="as-sb-head">
-        {logoSrc ? (
-          // The design system stays framework-agnostic, so it uses a plain <img>.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoSrc} alt="" width={32} height={32} />
+        {homeHref ? (
+          <Link href={homeHref} className="as-sb-home" title={rail ? `${productName} home` : undefined}>
+            {brand}
+            {rail && <span className="sr-only">{productName} home</span>}
+          </Link>
         ) : (
-          <span className="as-avatar">ai</span>
+          brand
         )}
-        {!rail && <span className="name">{productName}</span>}
         {!rail && <span className="spacer" />}
         {!rail && onCollapse && (
           <IconButton icon="panel-left" size="sm" label="Collapse sidebar" onClick={onCollapse} />

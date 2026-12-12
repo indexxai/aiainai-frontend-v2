@@ -1,5 +1,13 @@
 'use client';
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Chip, Icon, IconButton, cx } from '@/ui';
 import { ModelPicker } from '@/components/models/ModelPicker';
 import { MAX_SECONDS, clock, useVoiceTyping } from '@/lib/voice/useVoiceTyping';
@@ -34,6 +42,10 @@ export interface ComposerProps {
   /** Controlled text (e.g. a suggestion fills the box). Leave out to let the box manage it. */
   text?: string;
   onTextChange?: (text: string) => void;
+  /** Shown inside the box above the text (e.g. the picture being changed). */
+  above?: ReactNode;
+  /** Change it to put the cursor in the box (e.g. after picking a picture to change). */
+  focusKey?: number;
 }
 
 const MAX_HEIGHT = 240;
@@ -61,6 +73,8 @@ export function Composer({
   text: controlled,
   onTextChange,
   attachments = false,
+  above,
+  focusKey,
 }: ComposerProps) {
   const [own, setOwn] = useState('');
   const text = controlled ?? own;
@@ -96,6 +110,15 @@ export function Composer({
     !listening &&
     !files.uploading &&
     (text.trim().length > 0 || files.ready.length > 0);
+
+  // Put the cursor in the box when asked (focusKey changed), at the end of any text.
+  useEffect(() => {
+    if (!focusKey) return;
+    const el = area.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [focusKey]);
 
   // Grow with the text up to a limit, then scroll.
   useEffect(() => {
@@ -179,6 +202,7 @@ export function Composer({
         }}
         onDrop={onDrop}
       >
+        {above}
         {files.items.length > 0 && (
           <ul className="as-composer-files cp-files" aria-label="Attached files">
             {files.items.map((f) => (

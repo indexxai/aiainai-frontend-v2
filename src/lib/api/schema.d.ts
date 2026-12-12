@@ -1763,6 +1763,11 @@ export interface components {
             /** @enum {string} */
             kind: "pdf" | "word" | "sheet" | "text" | "image";
         };
+        ChangeOfDto: {
+            imageId: string;
+            index: number;
+            thumbUrl: string;
+        };
         DetailDto: {
             /** @example Pay */
             label: string;
@@ -1804,6 +1809,16 @@ export interface components {
             createdAt: string;
             decidedAt: string | null;
         };
+        PlanImageDto: {
+            index: number;
+            /** @enum {string} */
+            status: "waiting" | "done" | "failed" | "cancelled";
+            /** @description Full picture (PNG); add ?download=1 to save it */
+            url: string | null;
+            thumbUrl: string | null;
+            width: number | null;
+            height: number | null;
+        };
         PlanStepDto: {
             /** @enum {string} */
             tool: "doc" | "image" | "calendar" | "email" | "browse" | "send_email" | "add_event" | "drive" | "slack" | "send_slack";
@@ -1822,6 +1837,15 @@ export interface components {
             action?: components["schemas"]["JackActionDto"] | null;
             /** @description What a finished step found (Jack’s browser), in Markdown */
             result?: string;
+            /** @description Image steps: the pictures, shown in the chat (a place for each one still coming) */
+            images?: components["schemas"]["PlanImageDto"][];
+            /** @description Image steps: the image batch (for Change and AI Image) */
+            imageId?: string;
+            /**
+             * @description Image steps: the pictures’ shape
+             * @example 1:1
+             */
+            ratio?: string;
         };
         LearnedDto: {
             /** @description Memory id (forget with DELETE /api/memory/{id}) */
@@ -1849,6 +1873,8 @@ export interface components {
             createdAt: string;
             /** @description Files attached to a person’s message */
             attachments: components["schemas"]["AttachmentDto"][];
+            /** @description A person’s message asking to change one of Jack’s pictures (the picture it means) */
+            changeOf: components["schemas"]["ChangeOfDto"] | null;
             /** @description What Jack started with his tools for this answer */
             plan: components["schemas"]["PlanStepDto"][];
             /** @description What Jack remembered from the message before this answer */
@@ -1932,6 +1958,11 @@ export interface components {
             /** @enum {string|null} */
             value: "up" | "down" | null;
         };
+        ChangePictureDto: {
+            /** @description The image batch (PlanStep.imageId) */
+            id: string;
+            index: number;
+        };
         SendMessageDto: {
             /** @description Can be empty when files are attached */
             text: string;
@@ -1939,6 +1970,8 @@ export interface components {
             fileIds?: string[];
             /** @description A model key or "auto"; defaults to the chat’s model */
             model?: string;
+            /** @description Change this picture of Jack’s (its Change button) as the text says, instead of new pictures */
+            changeImage?: components["schemas"]["ChangePictureDto"];
         };
         RunOptionsDto: {
             /** @description A model key or "auto"; defaults to the original request */

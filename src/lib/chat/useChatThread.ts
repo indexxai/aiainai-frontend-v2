@@ -114,7 +114,13 @@ export function useChatThread(
     setState((s) => ({ ...s, messages: s.messages.map((m) => (m.id === id ? fn(m) : m)) }));
 
   const run = useCallback(
-    async (path: string, body: unknown, optimisticUserText?: string, files: Attachment[] = []) => {
+    async (
+      path: string,
+      body: unknown,
+      optimisticUserText?: string,
+      files: Attachment[] = [],
+      changeOf: ChatMessage['changeOf'] = null,
+    ) => {
       if (abort.current) return;
       const ac = new AbortController();
       abort.current = ac;
@@ -129,7 +135,7 @@ export function useChatThread(
           notice: null,
           messages: [
             ...s.messages,
-            { ...placeholder(tempId, 'user', optimisticUserText), attachments: files },
+            { ...placeholder(tempId, 'user', optimisticUserText), attachments: files, changeOf },
           ],
         }));
       } else {
@@ -248,12 +254,24 @@ export function useChatThread(
   return {
     state,
     running: state.live !== null,
-    send: (text: string, model: string, files: Attachment[] = []) =>
+    /** `change`: the picture its Change button picked; Jack changes it as the text says. */
+    send: (
+      text: string,
+      model: string,
+      files: Attachment[] = [],
+      change?: { imageId: string; index: number; thumbUrl: string },
+    ) =>
       run(
         chatPaths.send(chatId),
-        files.length ? { text, model, fileIds: files.map((f) => f.id) } : { text, model },
+        {
+          text,
+          model,
+          ...(files.length && { fileIds: files.map((f) => f.id) }),
+          ...(change && { changeImage: { id: change.imageId, index: change.index } }),
+        },
         text,
         files,
+        change ? { imageId: change.imageId, index: change.index, thumbUrl: change.thumbUrl } : null,
       ),
     regenerate: (messageId: string, model?: string) =>
       run(chatPaths.regenerate(chatId, messageId), model ? { model } : {}),
@@ -311,5 +329,6 @@ function placeholder(id: string, role: 'user' | 'assistant', content: string): C
     plan: [],
     learned: [],
     attachments: [],
+    changeOf: null,
   };
 }

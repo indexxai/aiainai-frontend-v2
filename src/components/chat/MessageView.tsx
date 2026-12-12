@@ -7,6 +7,7 @@ import type { ChatMessage } from '@/lib/chat/client';
 import type { Live } from '@/lib/chat/useChatThread';
 import { Markdown } from './Markdown';
 import { PlanCards } from './JackPlan';
+import type { PictureToChange } from './ChatPictures';
 import { AgentAvatar } from '@/components/jack/AgentAvatar';
 import { KIND_ICON, fileUrl } from '@/lib/files/files';
 import { JACKS } from '@/lib/jack';
@@ -23,6 +24,8 @@ export interface AnswerActions {
   onForget?: (memoryId: string) => void;
   /** A purchase, email or event Jack asked about was approved or rejected. */
   onActionChanged?: () => void;
+  /** A picture's Change button: ask what to change in the composer. */
+  onChangePicture?: (p: PictureToChange) => void;
   /** When plan credits come back, for the "not enough credits" card. */
   resetsOn?: string;
 }
@@ -50,6 +53,13 @@ function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) 
 export function UserMessage({ m }: { m: ChatMessage }) {
   return (
     <div className="ch-user">
+      {m.changeOf && (
+        <div className="ch-change-of">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={m.changeOf.thumbUrl} alt="" />
+          <span>Change picture {m.changeOf.index + 1}</span>
+        </div>
+      )}
       {m.attachments.length > 0 && (
         <ul className="ch-files" aria-label="Attached files">
           {m.attachments.map((f) => (
@@ -125,7 +135,13 @@ export function AnswerMessage({
   return (
     <div className={cx('ch-answer', streaming && 'streaming')} aria-busy={streaming || undefined}>
       <AnswerHead m={m} live={live} />
-      {m.plan.length > 0 && <PlanCards steps={m.plan} onActionChanged={actions.onActionChanged} />}
+      {m.plan.length > 0 && (
+        <PlanCards
+          steps={m.plan}
+          onActionChanged={actions.onActionChanged}
+          onChangePicture={actions.onChangePicture}
+        />
+      )}
       {m.content ? (
         <Markdown text={m.content} />
       ) : (

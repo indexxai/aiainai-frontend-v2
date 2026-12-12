@@ -1,7 +1,8 @@
 :root,
 [data-theme='dark'] {
-  --bg: #141415;
-  --surface: #1b1b1d;
+  /* One background everywhere (page, sidebar, side panels); separators mark the areas. */
+  --bg: #141414;
+  --surface: #141414;
   --surface-raised: #242427;
   --surface-hover: #2e2e32;
   --surface-sunken: #101011;
@@ -11,9 +12,9 @@
   --ink-muted: #a9a9b0;
   --ink-faint: #8b8b93;
   --action: #f4f4f5;
-  --on-action: #141415;
+  --on-action: #141414;
   --brand: #f4f4f5;
-  --on-brand: #141415;
+  --on-brand: #141414;
   --brand-text: #f4f4f5;
   --brand-soft: #2e2e32;
   --focus: #a9a9b0;

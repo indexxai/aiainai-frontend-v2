@@ -403,8 +403,9 @@
 
 .ch-yays-ic {
   display: block;
-  width: 14px;
-  height: 16px;
+  /* The bold mark has a little room around it (so its thicker line isn't cut off). */
+  width: 15px;
+  height: 18px;
   background: currentColor;
   -webkit-mask: url('/brand/yays-icon-bold.png') center / contain no-repeat;
   mask: url('/brand/yays-icon-bold.png') center / contain no-repeat;

@@ -7,6 +7,7 @@ import { JackImg } from '@/components/jack/JackImg';
 import type { ChatMessage, PlanStep } from '@/lib/chat/client';
 import { JackActionInline } from '@/components/jack/JackAction';
 import { Markdown } from './Markdown';
+import { ChatPictures, type PictureToChange } from './ChatPictures';
 
 const TOOL: Record<PlanStep['tool'], { icon: IconName; name: string }> = {
   doc: { icon: 'file-text', name: 'AI Docs' },
@@ -33,11 +34,22 @@ const STATE: Record<PlanStep['status'], { icon: IconName; label: string }> = {
 };
 
 /** What Jack started for one answer (v2 Conversation design: the cards above his reply). */
-export function PlanCards({ steps, onActionChanged }: { steps: PlanStep[]; onActionChanged?: () => void }) {
+export function PlanCards({
+  steps,
+  onActionChanged,
+  onChangePicture,
+}: {
+  steps: PlanStep[];
+  onActionChanged?: () => void;
+  /** A picture's Change button (pictures show right in the chat). */
+  onChangePicture?: (p: PictureToChange) => void;
+}) {
   const jack = useJack();
   return (
     <ul className="jp-cards" aria-label={`What ${jack.name} started`}>
       {steps.map((s, i) => {
+        // Pictures show right here, so their card is a heading, not a link away.
+        const pictures = s.tool === 'image' && s.images !== undefined;
         const body = (
           <>
             <span className="jp-tool">
@@ -48,17 +60,24 @@ export function PlanCards({ steps, onActionChanged }: { steps: PlanStep[]; onAct
               <span className="jp-detail">{s.detail}</span>
             </span>
             <StepState status={s.status} />
-            {s.href && <Icon name="arrow-right" size={16} className="jp-go" />}
+            {s.href && !pictures && <Icon name="arrow-right" size={16} className="jp-go" />}
           </>
         );
         return (
           <li key={i}>
-            {s.href ? (
+            {s.href && !pictures ? (
               <Link href={s.href} className={cx('jp-card', s.status)}>
                 {body}
               </Link>
             ) : (
               <div className={cx('jp-card', s.status)}>{body}</div>
+            )}
+            {pictures && <ChatPictures step={s} onChange={onChangePicture} />}
+            {s.tool === 'image' && s.status === 'failed' && /credits/i.test(s.detail) && (
+              <Link href="/settings/billing/plans" className="cpx-more jp-topup">
+                <Icon name="credit-card" size={14} />
+                Get more credits
+              </Link>
             )}
             {s.action?.status === 'pending' && (
               <JackActionInline a={s.action} onChanged={() => onActionChanged?.()} />

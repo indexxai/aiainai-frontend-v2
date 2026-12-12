@@ -11,6 +11,8 @@ import { takeDraft } from '@/lib/draft';
 import { AUTO, nameOf, type ModelMenu } from '@/lib/models';
 import { PlanPanel } from './JackPlan';
 import { AnswerMessage, UserMessage } from './MessageView';
+import type { PictureToChange } from './ChatPictures';
+import { Icon } from '@/ui';
 import { api } from '@/lib/api/client';
 import './chat.css';
 
@@ -37,6 +39,9 @@ export function ChatThread({
   // Apps Jack may use in this chat (Connectors chip); saved on the chat.
   const [appsOff, setAppsOff] = useState<string[]>(detail.chat.appsOff ?? []);
   const stick = useRef(true);
+  // A picture whose Change button was pressed: the next message says what to change in it.
+  const [changing, setChanging] = useState<PictureToChange | null>(null);
+  const [focusKey, setFocusKey] = useState(0);
 
   // In a project: Projects / the project / this chat, and back goes to the project.
   const project = detail.project;
@@ -112,6 +117,10 @@ export function ChatThread({
                     onFeedback: (v) => void thread.feedback(m.id, v),
                     onForget: (memoryId) => void thread.forget(m.id, memoryId),
                     onActionChanged: () => void thread.refreshPlans(),
+                    onChangePicture: (p) => {
+                      setChanging(p);
+                      setFocusKey((k) => k + 1);
+                    },
                   }}
                 />
               ),
@@ -136,7 +145,32 @@ export function ChatThread({
                   ? 'You’re out of credits'
                   : running
                     ? `${jack.name} is answering…`
-                    : `Reply to ${jack.name}…`
+                    : changing
+                      ? 'What should change? For example: make the background white'
+                      : `Reply to ${jack.name}…`
+              }
+              focusKey={focusKey}
+              above={
+                changing && (
+                  <div className="ct-changing">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={changing.thumbUrl} alt="" />
+                    <span className="ct-changing-text">
+                      <span className="ct-changing-title">Changing picture {changing.number}</span>
+                      <span className="ct-changing-hint">
+                        Say what to change. {jack.name} keeps the rest the same.
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="ct-changing-x"
+                      aria-label="Don’t change this picture"
+                      onClick={() => setChanging(null)}
+                    >
+                      <Icon name="x" size={14} />
+                    </button>
+                  </div>
+                )
               }
               label="Message"
               running={running}
@@ -154,8 +188,11 @@ export function ChatThread({
               }}
               onSend={(text, files) => {
                 if (running) return false;
+                // Changing a picture needs words saying what to change.
+                if (changing && !text.trim()) return false;
                 stick.current = true;
-                void thread.send(text, model, files);
+                void thread.send(text, model, files, changing ?? undefined);
+                setChanging(null);
               }}
             />
             <p className="ct-note">

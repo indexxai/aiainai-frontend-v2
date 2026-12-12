@@ -9,9 +9,6 @@
   flex: none;
   height: 100%;
 }
-.shell-sidebar-rail {
-  display: none;
-}
 .shell-body {
   flex: 1;
   min-width: 0;
@@ -93,24 +90,9 @@
   display: none;
 }
 
-/* Desktop with the sidebar collapsed by the user */
-@media (min-width: 1280px) {
-  .shell[data-collapsed] .shell-sidebar-full {
-    display: none;
-  }
-  .shell[data-collapsed] .shell-sidebar-rail {
-    display: flex;
-  }
-}
-
-/* Tablet: icon rail */
-@media (max-width: 1279px) {
-  .shell-sidebar-full {
-    display: none;
-  }
-  .shell-sidebar-rail {
-    display: flex;
-  }
+/* Tablet and desktop: the icon rail (names show on hover). */
+.shell-sidebar-rail {
+  display: flex;
 }
 
 /* Phone: top bar + bottom tabs */

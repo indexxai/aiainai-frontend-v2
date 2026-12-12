@@ -5,14 +5,6 @@
     display: none;
   }
 }
-@media (min-width: 1280px) {
-  .shell:has(.is, .ig) .shell-sidebar-full {
-    display: none;
-  }
-  .shell:has(.is, .ig) .shell-sidebar-rail {
-    display: flex;
-  }
-}
 
 .is,
 .ig {

@@ -406,17 +406,64 @@
   border-radius: 0 3px 3px 0;
   background: var(--brand);
 }
+.as-sidebar.rail {
+  position: relative;
+  z-index: 30;
+}
 .rail .as-nav-item {
-  flex-direction: column;
+  position: relative;
   justify-content: center;
-  gap: 2px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  font: 500 11px/14px var(--font-sans);
-  text-align: center;
+}
+/* The rail shows icons only; each name is a tooltip beside it on hover or keyboard focus. */
+.rail .as-tip {
+  position: absolute;
+  /* Just outside the rail (items sit 14px in from its edge). */
+  left: calc(100% + 22px);
+  top: 50%;
+  transform: translate(-4px, -50%);
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--bg);
+  font: 500 12px/16px var(--font-sans);
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+  z-index: 40;
+}
+.rail .as-nav-item:hover .as-tip,
+.rail .as-nav-item:focus-visible .as-tip,
+.rail .as-sb-home:hover .as-tip,
+.rail .as-sb-home:focus-visible .as-tip,
+.rail .as-rail-user:hover .as-tip,
+.rail .as-rail-user:focus-visible .as-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+.rail .as-sb-home,
+.rail .as-rail-user {
+  position: relative;
+}
+.rail .as-sb-foot {
+  align-items: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail .as-tip {
+    transition: none;
+  }
 }
 .rail .as-nav-item.active::before {
-  left: -8px;
+  left: -14px;
+}
+.rail .as-nav {
+  align-items: center;
 }
 .as-sb-sep {
   height: 1px;

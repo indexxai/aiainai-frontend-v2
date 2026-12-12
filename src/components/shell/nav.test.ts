@@ -22,8 +22,8 @@ describe('navigation', () => {
     expect(MAIN_NAV.map((s) => s.label)).toEqual([
       'Jack of all trades',
       'Captain Jack',
+      'Chats',
       'Activity',
-      'History',
       'Approvals',
       'Projects',
       'Docs',
@@ -43,7 +43,7 @@ describe('navigation', () => {
     expect(MAIN_NAV.filter((s) => isActive(s, '/files', 'business')).map((s) => s.id)).toEqual(['files']);
   });
 
-  it('has History for past chats: the list on the phone, while a chat itself stays Jack’s', () => {
+  it('has Chats for past chats: the list on the phone, while a chat itself stays Jack’s', () => {
     expect(MAIN_NAV.filter((s) => isActive(s, '/chat', 'personal')).map((s) => s.id)).toEqual([
       'jack',
       'history',
@@ -57,7 +57,7 @@ describe('navigation', () => {
   it('leaves the two Jacks out of the sidebar for now (the logo opens Jack’s home)', () => {
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('jack');
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('captain');
-    expect(SIDEBAR_NAV[0]!.id).toBe('activity');
+    expect(SIDEBAR_NAV.map((s) => s.label).slice(0, 2)).toEqual(['Chats', 'Activity']);
   });
 
   it('keeps Settings highlighted on the billing page', () => {

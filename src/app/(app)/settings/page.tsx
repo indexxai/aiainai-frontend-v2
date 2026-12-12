@@ -73,6 +73,17 @@ export default async function SettingsPage() {
         </div>
         <div className="st-row">
           <div className="st-l">
+            <h3 className="st-t">Memory</h3>
+            <p className="st-d">
+              What Jack remembers about you and your work. See it, change it or turn it off.
+            </p>
+          </div>
+          <Link href="/memory" className="as-btn secondary sm">
+            Open
+          </Link>
+        </div>
+        <div className="st-row">
+          <div className="st-l">
             <h3 className="st-t">Connections</h3>
             <p className="st-d">Apps Jack can use for you, like Gmail, Google Calendar, Drive and Slack.</p>
           </div>

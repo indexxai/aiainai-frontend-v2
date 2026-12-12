@@ -2,6 +2,8 @@
 import { useJack } from '@/lib/assistant';
 import Link from 'next/link';
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { useShellCrumbs } from '@/components/shell/crumbs';
 import { Banner, Button, Chip, Dialog, Icon, IconButton, Switch, type IconName } from '@/ui';
 import { api, type Schemas } from '@/lib/api/client';
 import { toApiError } from '@/lib/api/errors';
@@ -32,6 +34,12 @@ export function MemoryPage({
   business: string | null;
 }) {
   const jack = useJack();
+  // Memory lives in Settings.
+  useShellCrumbs({
+    path: usePathname(),
+    items: [{ label: 'Settings', href: '/settings' }, { label: 'Memory' }],
+    back: '/settings',
+  });
   const [list, setList] = useState(initial);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);

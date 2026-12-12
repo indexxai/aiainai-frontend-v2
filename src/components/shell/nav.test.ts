@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOOTER_NAV, MAIN_NAV, isActive, sectionFor } from './nav';
+import { FOOTER_NAV, MAIN_NAV, PHONE_MORE, isActive, sectionFor } from './nav';
 
 describe('navigation', () => {
   it('finds the section for nested paths', () => {
@@ -23,6 +23,7 @@ describe('navigation', () => {
       'Jack of all trades',
       'Captain Jack',
       'Activity',
+      'History',
       'Approvals',
       'Projects',
       'Docs',
@@ -40,6 +41,17 @@ describe('navigation', () => {
       'projects',
     ]);
     expect(MAIN_NAV.filter((s) => isActive(s, '/files', 'business')).map((s) => s.id)).toEqual(['files']);
+  });
+
+  it('has History for past chats: the list on the phone, while a chat itself stays Jack’s', () => {
+    expect(MAIN_NAV.filter((s) => isActive(s, '/chat', 'personal')).map((s) => s.id)).toEqual([
+      'jack',
+      'history',
+    ]);
+    expect(MAIN_NAV.find((s) => s.id === 'history')).toMatchObject({ href: '/chat', icon: 'message-square' });
+    expect(PHONE_MORE[0]).toMatchObject({ id: 'history', href: '/chat' });
+    // A conversation still belongs to Jack (crumbs and highlight), not to History.
+    expect(sectionFor('/chat/abc')?.id).toBe('chat');
   });
 
   it('keeps Settings highlighted on the billing page', () => {

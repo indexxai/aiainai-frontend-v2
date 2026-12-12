@@ -10,6 +10,8 @@ export interface NavEntry {
   label: string;
   href?: string;
   active?: boolean;
+  /** A button that opens something (e.g. History): whether it is open. */
+  pressed?: boolean;
   onClick?: () => void;
 }
 
@@ -60,7 +62,13 @@ function NavItem({ entry, rail, Link }: { entry: NavEntry; rail?: boolean; Link:
       {inner}
     </Link>
   ) : (
-    <button type="button" className={cls} title={rail ? entry.label : undefined} onClick={entry.onClick}>
+    <button
+      type="button"
+      className={cls}
+      title={rail ? entry.label : undefined}
+      aria-pressed={entry.pressed}
+      onClick={entry.onClick}
+    >
       {inner}
     </button>
   );

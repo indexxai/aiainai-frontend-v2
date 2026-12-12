@@ -10,15 +10,23 @@ import { CHAT_EVENT, groupLabel, shortWhen, type ChatSummary } from '@/lib/chat/
 interface Props {
   items: ChatSummary[];
   nextCursor: string | null;
+  /** The list's heading (default: "Conversations with Jack"). */
+  heading?: string;
+  /** Shown as a × in the heading (the History panel). */
+  onClose?: () => void;
+  /** After a rename, pin or delete: load the list again (default: refresh the page's data). */
+  onChanged?: () => void;
+  className?: string;
 }
 
 /**
  * The chat list beside a conversation (desktop) or as the Chats screen (phone):
  * pinned first, then grouped by day; search, rename, pin and delete.
  */
-export function ChatsPanel({ items, nextCursor }: Props) {
+export function ChatsPanel({ items, nextCursor, heading, onClose, onChanged, className }: Props) {
   const jack = useJack();
   const router = useRouter();
+  const changed = () => (onChanged ? onChanged() : router.refresh());
   const pathname = usePathname();
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<ChatSummary[] | null>(null);
@@ -89,16 +97,21 @@ export function ChatsPanel({ items, nextCursor }: Props) {
   const togglePin = async (c: ChatSummary) => {
     setMenuFor(null);
     await api.PATCH('/api/chats/{id}', { params: { path: { id: c.id } }, body: { pinned: !c.pinned } });
-    router.refresh();
+    changed();
   };
 
   return (
-    <aside className="cp-panel" aria-label="Conversations">
+    <aside className={cx('cp-panel', className)} aria-label={heading ?? 'Conversations'}>
       <div className="cp-head">
-        <h2>Conversations with {jack.name}</h2>
-        <Link href="/" className="as-iconbtn" aria-label="New conversation" title="New conversation">
-          <Icon name="message-square-plus" size={20} />
-        </Link>
+        <h2>{heading ?? `Conversations with ${jack.name}`}</h2>
+        <span className="cp-head-actions">
+          <Link href="/" className="as-iconbtn" aria-label="New conversation" title="New conversation">
+            <Icon name="message-square-plus" size={20} />
+          </Link>
+          {onClose && (
+            <IconButton icon="x" size="sm" label={`Close ${heading ?? 'list'}`} onClick={onClose} />
+          )}
+        </span>
       </div>
       <div className="cp-search">
         <Icon name="search" size={16} />
@@ -177,14 +190,14 @@ export function ChatsPanel({ items, nextCursor }: Props) {
         )}
       </div>
 
-      <RenameDialog chat={renaming} onClose={() => setRenaming(null)} onDone={() => router.refresh()} />
+      <RenameDialog chat={renaming} onClose={() => setRenaming(null)} onDone={changed} />
       <DeleteDialog
         chat={deleting}
         onClose={() => setDeleting(null)}
         onDone={(id) => {
           setLive((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== id)));
-          if (pathname === `/chat/${id}`) router.push('/chat');
-          router.refresh();
+          if (pathname === `/chat/${id}`) router.push(onClose ? '/' : '/chat');
+          changed();
         }}
       />
     </aside>

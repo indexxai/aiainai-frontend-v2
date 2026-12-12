@@ -12,6 +12,12 @@ export interface Section {
 const HOME: Section = { id: 'home', label: 'Jack', href: '/', icon: 'compass' };
 
 /**
+ * All past conversations. In the sidebar it opens the History panel beside it (the chats stay
+ * in reach while one is read); on the phone it is the Chats page.
+ */
+export const HISTORY: Section = { id: 'history', label: 'History', href: '/chat', icon: 'message-square' };
+
+/**
  * Main sidebar order, from the v2 designs: the two Jacks first (Jack of all trades opens the
  * Personal space, Captain Jack the Business space); Docs and Image are their tools;
  * then what keeps you in control (Activity, Approvals, Wallet) and what Jack knows and can use.
@@ -20,6 +26,7 @@ export const MAIN_NAV: Section[] = [
   { id: 'jack', label: 'Jack of all trades', href: '/', icon: 'compass', space: 'personal' },
   { id: 'captain', label: 'Captain Jack', href: '/', icon: 'briefcase', space: 'business' },
   { id: 'activity', label: 'Activity', href: '/activity', icon: 'history' },
+  HISTORY,
   { id: 'approvals', label: 'Approvals', href: '/approvals', icon: 'hand' },
   { id: 'projects', label: 'Projects', href: '/projects', icon: 'folder' },
   { id: 'docs', label: 'Docs', href: '/docs', icon: 'file-text' },
@@ -44,6 +51,7 @@ export const PHONE_TABS: Section[] = [
 ];
 
 export const PHONE_MORE: Section[] = [
+  HISTORY,
   { id: 'projects', label: 'Projects', href: '/projects', icon: 'folder' },
   { id: 'docs', label: 'Docs', href: '/docs', icon: 'file-text' },
   { id: 'apps', label: 'Websites & apps', href: '/apps', icon: 'code' },
@@ -74,7 +82,8 @@ const JACK_IDS = new Set(JACK_PAGES.map((p) => p.id));
 
 const ALL: Section[] = [
   HOME,
-  ...MAIN_NAV.filter((s) => !s.space),
+  // History opens a panel; its page (/chat) is Jack's list of conversations.
+  ...MAIN_NAV.filter((s) => !s.space && s.id !== 'history'),
   ...JACK_PAGES,
   ...FOOTER_NAV,
   /** Shown instead of the Business space until Captain Jack launches. */
@@ -91,6 +100,8 @@ export function sectionFor(pathname: string): Section | undefined {
 }
 
 export function isActive(section: Section, pathname: string, space?: 'personal' | 'business'): boolean {
+  // History lights up on the list of conversations (its own page on the phone).
+  if (section.id === 'history') return pathname === '/chat';
   const current = sectionFor(pathname);
   if (!current) return false;
   // Captain Jack's "coming soon" page lights up Captain Jack.

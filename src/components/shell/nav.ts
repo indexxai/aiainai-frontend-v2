@@ -39,10 +39,11 @@ export const MAIN_NAV: Section[] = [
 ];
 
 /**
- * Hidden from the sidebar for now: the two Jacks' items. The logo and name at the top left open
- * Jack's home instead, and the Personal / Business switch in the header changes space.
+ * Hidden from the sidebar for now: the two Jacks' items (the logo and name at the top left open
+ * Jack's home instead, and the Personal / Business switch in the header changes space) and Files
+ * (still reachable at /files and from the phone's More sheet).
  */
-export const HIDDEN_NAV = new Set(['jack', 'captain']);
+export const HIDDEN_NAV = new Set(['jack', 'captain', 'files']);
 
 /** What the sidebar shows. */
 export const SIDEBAR_NAV: Section[] = MAIN_NAV.filter((s) => !HIDDEN_NAV.has(s.id));

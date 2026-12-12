@@ -47,30 +47,24 @@ export interface SidebarProps {
 
 function NavItem({ entry, rail, Link }: { entry: NavEntry; rail?: boolean; Link: LinkLike }) {
   const cls = cx('as-nav-item', entry.active && 'active');
+  // On the rail only the icon shows; the name is the item's label and a tooltip on hover or focus.
   const inner = (
     <>
       <Icon name={entry.icon} size={20} />
-      <span>{entry.label}</span>
+      <span className={rail ? 'as-tip' : undefined}>{entry.label}</span>
     </>
   );
   return entry.href ? (
     <Link
       href={entry.href}
       className={cls}
-      title={rail ? entry.label : undefined}
       aria-current={entry.active ? 'page' : undefined}
       onClick={entry.onClick}
     >
       {inner}
     </Link>
   ) : (
-    <button
-      type="button"
-      className={cls}
-      title={rail ? entry.label : undefined}
-      aria-pressed={entry.pressed}
-      onClick={entry.onClick}
-    >
+    <button type="button" className={cls} aria-pressed={entry.pressed} onClick={entry.onClick}>
       {inner}
     </button>
   );
@@ -108,9 +102,9 @@ export function Sidebar({
     <nav className={cx('as-sidebar', rail && 'rail', className)} aria-label="Main">
       <div className="as-sb-head">
         {homeHref ? (
-          <Link href={homeHref} className="as-sb-home" title={rail ? `${productName} home` : undefined}>
+          <Link href={homeHref} className="as-sb-home">
             {brand}
-            {rail && <span className="sr-only">{productName} home</span>}
+            {rail && <span className="as-tip">{productName} home</span>}
           </Link>
         ) : (
           brand
@@ -124,7 +118,7 @@ export function Sidebar({
         <IconButton icon="panel-left" size="sm" label="Expand sidebar" onClick={onExpand} />
       )}
       {rail ? (
-        <NavItem entry={{ id: 'new', icon: 'plus', label: 'New', onClick: onNew }} rail Link={Link} />
+        <NavItem entry={{ id: 'new', icon: 'plus', label: 'New project', onClick: onNew }} rail Link={Link} />
       ) : (
         <Button variant="secondary" icon="plus" className="as-sb-new" onClick={onNew}>
           New project
@@ -164,10 +158,26 @@ export function Sidebar({
             <NavItem key={it.id} entry={it} rail={rail} Link={Link} />
           ))}
         </div>
+        {rail && credits && (
+          <NavItem
+            entry={{
+              id: 'credits',
+              icon: 'zap',
+              label: `${credits.remaining} credits · ${credits.plan}${credits.topUpHref ? ' · Top up' : ''}`,
+              href: credits.topUpHref,
+            }}
+            rail
+            Link={Link}
+          />
+        )}
         {user &&
           (rail ? (
-            <span className="as-avatar" title={user.name}>
+            <span className="as-avatar as-rail-user" tabIndex={0}>
               {user.initials}
+              <span className="as-tip">
+                {user.name}
+                {user.detail ? ` · ${user.detail}` : ''}
+              </span>
             </span>
           ) : (
             <div className="as-user">

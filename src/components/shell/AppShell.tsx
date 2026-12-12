@@ -8,7 +8,6 @@ import type { ShellSession } from '@/lib/session';
 import { SignOutButton } from '@/components/account/SignOutButton';
 import {
   FOOTER_NAV,
-  SIDEBAR_COOKIE,
   SIDEBAR_NAV,
   PHONE_MORE,
   PHONE_MORE_ROWS,
@@ -71,27 +70,12 @@ const toEntries = (
  * desktop (≥1280px) full sidebar · tablet (768–1279px) icon rail · phone (<768px) top bar + bottom tabs.
  * All three are rendered and switched with CSS, so there is no layout jump on load.
  */
-export function AppShell({
-  session,
-  initialCollapsed = false,
-  children,
-}: {
-  session: ShellSession;
-  initialCollapsed?: boolean;
-  children: ReactNode;
-}) {
+export function AppShell({ session, children }: { session: ShellSession; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
   const [newProject, setNewProject] = useState(false);
   const waiting = usePendingApprovals(session.inboxCount, pathname);
-  // Desktop only: collapse the sidebar to the icon rail. Kept in a cookie so the server
-  // renders the right layout on the next visit (no jump on load).
-  const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const setCollapsedSaved = (v: boolean) => {
-    setCollapsed(v);
-    document.cookie = `${SIDEBAR_COOKIE}=${v ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
-  };
   // Chats: the list of past chats beside the sidebar (desktop and tablet). It belongs to Jack's
   // home and conversations: it stays open while chats are read, and closes when another section
   // (Projects, Docs, Approvals…) is opened, so that section is the only one lit.
@@ -187,18 +171,9 @@ export function AppShell({
       <a className="as-skip" href="#main">
         Skip to content
       </a>
-      <div className="shell" data-collapsed={collapsed || undefined}>
-        <Sidebar
-          {...sidebarProps}
-          onCollapse={() => setCollapsedSaved(true)}
-          className="shell-sidebar shell-sidebar-full"
-        />
-        <Sidebar
-          {...sidebarProps}
-          rail
-          onExpand={collapsed ? () => setCollapsedSaved(false) : undefined}
-          className="shell-sidebar shell-sidebar-rail"
-        />
+      <div className="shell">
+        {/* Icons only on tablet and desktop; each name shows on hover (v2 sidebar). */}
+        <Sidebar {...sidebarProps} rail className="shell-sidebar shell-sidebar-rail" />
         {history && <HistoryPanel onClose={() => setHistorySaved(false)} />}
 
         <div className="shell-body" data-section={section?.id}>

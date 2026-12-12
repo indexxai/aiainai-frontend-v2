@@ -38,6 +38,15 @@ export const MAIN_NAV: Section[] = [
   { id: 'connections', label: 'Connections', href: '/connections', icon: 'link' },
 ];
 
+/**
+ * Hidden from the sidebar for now: the two Jacks' items. The logo and name at the top left open
+ * Jack's home instead, and the Personal / Business switch in the header changes space.
+ */
+export const HIDDEN_NAV = new Set(['jack', 'captain']);
+
+/** What the sidebar shows. */
+export const SIDEBAR_NAV: Section[] = MAIN_NAV.filter((s) => !HIDDEN_NAV.has(s.id));
+
 export const FOOTER_NAV: Section[] = [
   { id: 'settings', label: 'Settings', href: '/settings', icon: 'settings' },
   { id: 'help', label: 'Help', href: '/help', icon: 'circle-help' },

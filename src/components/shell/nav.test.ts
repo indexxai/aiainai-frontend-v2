@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOOTER_NAV, MAIN_NAV, PHONE_MORE, isActive, sectionFor } from './nav';
+import { FOOTER_NAV, MAIN_NAV, PHONE_MORE, SIDEBAR_NAV, isActive, sectionFor } from './nav';
 
 describe('navigation', () => {
   it('finds the section for nested paths', () => {
@@ -52,6 +52,12 @@ describe('navigation', () => {
     expect(PHONE_MORE[0]).toMatchObject({ id: 'history', href: '/chat' });
     // A conversation still belongs to Jack (crumbs and highlight), not to History.
     expect(sectionFor('/chat/abc')?.id).toBe('chat');
+  });
+
+  it('leaves the two Jacks out of the sidebar for now (the logo opens Jack’s home)', () => {
+    expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('jack');
+    expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('captain');
+    expect(SIDEBAR_NAV[0]!.id).toBe('activity');
   });
 
   it('keeps Settings highlighted on the billing page', () => {

@@ -9,7 +9,7 @@ import { SignOutButton } from '@/components/account/SignOutButton';
 import {
   FOOTER_NAV,
   SIDEBAR_COOKIE,
-  MAIN_NAV,
+  SIDEBAR_NAV,
   PHONE_MORE,
   PHONE_MORE_ROWS,
   PHONE_TABS,
@@ -137,7 +137,7 @@ export function AppShell({
     logoSrc: '/brand/jacks-ai-mark.png',
     productName: bridge,
     items: toEntries(
-      MAIN_NAV,
+      SIDEBAR_NAV,
       pathname,
       session.space,
       openSpace,
@@ -167,6 +167,7 @@ export function AppShell({
     user: session.user,
     onNew: () => setNewProject(true),
     linkAs: NextLink,
+    homeHref: '/',
   };
 
   return (

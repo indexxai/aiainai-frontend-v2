@@ -92,7 +92,7 @@ export function AppShell({
     setCollapsed(v);
     document.cookie = `${SIDEBAR_COOKIE}=${v ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
   };
-  // History: the list of past chats beside the sidebar (desktop and tablet), remembered here.
+  // Chats: the list of past chats beside the sidebar (desktop and tablet), remembered here.
   const [history, setHistory] = useState(false);
   useEffect(() => {
     // Read after the first render (the server can't see this browser's choice).
@@ -144,7 +144,7 @@ export function AppShell({
       session.assistant,
       session.businessOpen,
     ).map((e) =>
-      // History opens and closes its panel instead of leaving the page.
+      // Chats opens and closes its panel instead of leaving the page.
       e.id === 'history'
         ? {
             ...e,

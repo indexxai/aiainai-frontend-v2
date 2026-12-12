@@ -6,11 +6,11 @@ import { ChatsPanel } from '@/components/chat/ChatsPanel';
 import { Icon } from '@/ui';
 import '@/components/chat/chat.css';
 
-/** Kept in this browser so History stays open (or closed) from one visit to the next. */
+/** Kept in this browser so Chats stays open (or closed) from one visit to the next. */
 export const HISTORY_KEY = 'aiainai-history-open';
 
 /**
- * History (v2): every past conversation, in a panel beside the sidebar. Open a chat and the list
+ * Chats (v2, the sidebar's first item): every past conversation, in a panel beside the sidebar. Open a chat and the list
  * stays, so the next one is a click away. Search, rename, pin and delete work as on the Chats page.
  */
 export function HistoryPanel({ onClose }: { onClose: () => void }) {
@@ -33,9 +33,9 @@ export function HistoryPanel({ onClose }: { onClose: () => void }) {
 
   if (!list)
     return (
-      <aside className="cp-panel shell-history" aria-label="History" aria-busy={!failed}>
+      <aside className="cp-panel shell-history" aria-label="Chats" aria-busy={!failed}>
         <div className="cp-head">
-          <h2>History</h2>
+          <h2>Chats</h2>
         </div>
         <div className="cp-empty">
           {failed ? (
@@ -60,7 +60,7 @@ export function HistoryPanel({ onClose }: { onClose: () => void }) {
     <ChatsPanel
       items={list.items}
       nextCursor={list.nextCursor}
-      heading="History"
+      heading="Chats"
       onClose={onClose}
       onChanged={() => void load()}
       className="shell-history"

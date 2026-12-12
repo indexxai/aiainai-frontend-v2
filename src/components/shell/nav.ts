@@ -12,10 +12,10 @@ export interface Section {
 const HOME: Section = { id: 'home', label: 'Jack', href: '/', icon: 'compass' };
 
 /**
- * All past conversations. In the sidebar it opens the History panel beside it (the chats stay
+ * Chats: all past conversations. In the sidebar it opens the Chats panel beside it (the chats stay
  * in reach while one is read); on the phone it is the Chats page.
  */
-export const HISTORY: Section = { id: 'history', label: 'History', href: '/chat', icon: 'message-square' };
+export const HISTORY: Section = { id: 'history', label: 'Chats', href: '/chat', icon: 'message-square' };
 
 /**
  * Main sidebar order, from the v2 designs: the two Jacks first (Jack of all trades opens the
@@ -25,8 +25,8 @@ export const HISTORY: Section = { id: 'history', label: 'History', href: '/chat'
 export const MAIN_NAV: Section[] = [
   { id: 'jack', label: 'Jack of all trades', href: '/', icon: 'compass', space: 'personal' },
   { id: 'captain', label: 'Captain Jack', href: '/', icon: 'briefcase', space: 'business' },
-  { id: 'activity', label: 'Activity', href: '/activity', icon: 'history' },
   HISTORY,
+  { id: 'activity', label: 'Activity', href: '/activity', icon: 'history' },
   { id: 'approvals', label: 'Approvals', href: '/approvals', icon: 'hand' },
   { id: 'projects', label: 'Projects', href: '/projects', icon: 'folder' },
   { id: 'docs', label: 'Docs', href: '/docs', icon: 'file-text' },

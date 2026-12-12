@@ -306,3 +306,17 @@
     display: none;
   }
 }
+
+/* History: past chats beside the sidebar (desktop and tablet). Phones use the Chats page. */
+.shell-history.cp-panel {
+  width: 280px;
+  height: 100%;
+  flex: none;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+@media (max-width: 767px) {
+  .shell-history.cp-panel {
+    display: none;
+  }
+}

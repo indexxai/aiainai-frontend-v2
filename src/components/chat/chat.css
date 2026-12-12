@@ -1304,3 +1304,8 @@ a.jp-card:focus-visible {
 .jp-topup {
   margin-top: 8px;
 }
+.cp-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}

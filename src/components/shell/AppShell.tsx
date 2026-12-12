@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { Dialog, Icon, Sidebar, cx, type LinkLike, type NavEntry } from '@/ui';
 import type { ShellSession } from '@/lib/session';
 import { SignOutButton } from '@/components/account/SignOutButton';
@@ -24,6 +24,7 @@ import { SpaceContext } from '@/lib/space-context';
 import { AssistantContext } from '@/lib/assistant';
 import { usePendingApprovals } from '@/lib/approvals-count';
 import { NewProjectDialog } from '@/components/projects/NewProjectDialog';
+import { HISTORY_KEY, HistoryPanel } from './HistoryPanel';
 import './shell.css';
 import '@/components/space/space.css';
 
@@ -91,6 +92,25 @@ export function AppShell({
     setCollapsed(v);
     document.cookie = `${SIDEBAR_COOKIE}=${v ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
   };
+  // History: the list of past chats beside the sidebar (desktop and tablet), remembered here.
+  const [history, setHistory] = useState(false);
+  useEffect(() => {
+    // Read after the first render (the server can't see this browser's choice).
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem(HISTORY_KEY) === 'open') setHistory(true);
+    } catch {
+      // storage blocked: History starts closed
+    }
+  }, []);
+  const setHistorySaved = (v: boolean) => {
+    setHistory(v);
+    try {
+      localStorage.setItem(HISTORY_KEY, v ? 'open' : 'closed');
+    } catch {
+      // storage blocked: still opens and closes for this visit
+    }
+  };
   const section = sectionFor(pathname);
   // Business is Captain Jack's; Personal is "Jack of all trades" (or the name the person gave him).
   const bridge = session.space.active === 'business' ? 'Captain Jack’s Bridge' : session.assistant.title;
@@ -116,7 +136,25 @@ export function AppShell({
   const sidebarProps = {
     logoSrc: '/brand/jacks-ai-mark.png',
     productName: bridge,
-    items: toEntries(MAIN_NAV, pathname, session.space, openSpace, session.assistant, session.businessOpen),
+    items: toEntries(
+      MAIN_NAV,
+      pathname,
+      session.space,
+      openSpace,
+      session.assistant,
+      session.businessOpen,
+    ).map((e) =>
+      // History opens and closes its panel instead of leaving the page.
+      e.id === 'history'
+        ? {
+            ...e,
+            href: undefined,
+            active: history,
+            pressed: history,
+            onClick: () => setHistorySaved(!history),
+          }
+        : e,
+    ),
     footerItems: toEntries(
       FOOTER_NAV,
       pathname,
@@ -148,6 +186,7 @@ export function AppShell({
           onExpand={collapsed ? () => setCollapsedSaved(false) : undefined}
           className="shell-sidebar shell-sidebar-rail"
         />
+        {history && <HistoryPanel onClose={() => setHistorySaved(false)} />}
 
         <div className="shell-body" data-section={section?.id}>
           <header className={cx('shell-header', !!crumbs?.actions && 'has-actions')}>

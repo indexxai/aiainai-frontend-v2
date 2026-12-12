@@ -57,6 +57,7 @@ describe('navigation', () => {
   it('leaves the two Jacks out of the sidebar for now (the logo opens Jack’s home)', () => {
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('jack');
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('captain');
+    expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('files');
     expect(SIDEBAR_NAV.map((s) => s.label).slice(0, 2)).toEqual(['Chats', 'Activity']);
   });
 

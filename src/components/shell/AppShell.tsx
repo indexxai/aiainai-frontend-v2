@@ -92,17 +92,11 @@ export function AppShell({
     setCollapsed(v);
     document.cookie = `${SIDEBAR_COOKIE}=${v ? 'collapsed' : 'open'}; path=/; max-age=31536000; samesite=lax`;
   };
-  // Chats: the list of past chats beside the sidebar (desktop and tablet), remembered here.
+  // Chats: the list of past chats beside the sidebar (desktop and tablet). It belongs to Jack's
+  // home and conversations: it stays open while chats are read, and closes when another section
+  // (Projects, Docs, Approvals…) is opened, so that section is the only one lit.
   const [history, setHistory] = useState(false);
-  useEffect(() => {
-    // Read after the first render (the server can't see this browser's choice).
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (localStorage.getItem(HISTORY_KEY) === 'open') setHistory(true);
-    } catch {
-      // storage blocked: History starts closed
-    }
-  }, []);
+  const chatPage = pathname === '/' || pathname === '/chat' || pathname.startsWith('/chat/');
   const setHistorySaved = (v: boolean) => {
     setHistory(v);
     try {
@@ -111,6 +105,24 @@ export function AppShell({
       // storage blocked: still opens and closes for this visit
     }
   };
+  useEffect(() => {
+    // Read after the first render (the server can't see this browser's choice); only on Jack's pages.
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (chatPage && localStorage.getItem(HISTORY_KEY) === 'open') setHistory(true);
+    } catch {
+      // storage blocked: Chats starts closed
+    }
+    // once, on load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    // Went to another section: close the list.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!chatPage) setHistorySaved(false);
+    // only when the page changes (opening Chats on another section's page is allowed)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
   const section = sectionFor(pathname);
   // Business is Captain Jack's; Personal is "Jack of all trades" (or the name the person gave him).
   const bridge = session.space.active === 'business' ? 'Captain Jack’s Bridge' : session.assistant.title;

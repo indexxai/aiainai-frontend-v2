@@ -53,6 +53,8 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   size?: 'sm' | 'md';
   shape?: 'rounded' | 'pill';
   pressed?: boolean;
+  /** Show the label in a dark tooltip below (instead of the browser's plain title). */
+  tip?: 'below' | 'below-end';
 }
 
 export function IconButton({
@@ -62,6 +64,7 @@ export function IconButton({
   size = 'md',
   shape = 'rounded',
   pressed,
+  tip,
   className,
   type = 'button',
   ...rest
@@ -72,7 +75,9 @@ export function IconButton({
       type={type}
       className={cx('as-iconbtn', variant, size === 'sm' && 'sm', shape === 'pill' && 'pill', className)}
       aria-label={label}
-      title={label}
+      title={tip ? undefined : label}
+      data-tip={tip ? label : undefined}
+      data-tip-end={tip === 'below-end' ? '' : undefined}
       aria-pressed={pressed}
     >
       <Icon name={icon} size={size === 'sm' ? 16 : 20} />

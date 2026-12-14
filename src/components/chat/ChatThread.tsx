@@ -74,7 +74,7 @@ export function ChatThread({
         className={cx('as-iconbtn ct-plan-btn', planOpen && 'on')}
         aria-pressed={planOpen}
         aria-label={`${planOpen ? 'Hide' : 'Show'} ${jack.name}’s plan${status === 'working' ? ` (${jack.name} is working)` : status === 'waiting' ? ' (waiting for your OK)' : ''}`}
-        title={`${planOpen ? 'Hide' : 'Show'} ${jack.name}’s plan`}
+        data-tip={`${planOpen ? 'Hide' : 'Show'} ${jack.name}’s plan`}
         onClick={() => {
           setPlanOpen(!planOpen);
           try {

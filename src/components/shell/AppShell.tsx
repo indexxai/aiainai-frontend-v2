@@ -156,7 +156,8 @@ export function AppShell({ session, children }: { session: ShellSession; childre
         ? {
             ...e,
             href: undefined,
-            active: history,
+            // Lit on Jack's pages (open list or not); the pressed state says whether the list is open.
+            active: chatPage,
             pressed: history,
             onClick: openChats,
           }
@@ -235,7 +236,8 @@ export function AppShell({ session, children }: { session: ShellSession; childre
                 href="/approvals"
                 className="as-iconbtn shell-desktop-only"
                 aria-label={waiting > 0 ? `Approvals, ${waiting} waiting for you` : 'Approvals'}
-                title="Approvals"
+                data-tip="Approvals"
+                data-tip-end=""
               >
                 <Icon name="bell" size={20} />
                 {waiting > 0 && (

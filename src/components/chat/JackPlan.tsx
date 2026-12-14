@@ -66,9 +66,13 @@ export function PlanCards({
             {s.href && !pictures && <Icon name="arrow-right" size={16} className="jp-go" />}
           </>
         );
+        // While pictures are coming or ready they speak for themselves: no card above them.
+        // It stays when there is something to say (didn't work, blocked, pictures deleted).
+        const quiet =
+          pictures && (s.images?.length ?? 0) > 0 && (s.status === 'running' || s.status === 'done');
         return (
           <li key={i}>
-            {s.href && !pictures ? (
+            {quiet ? null : s.href && !pictures ? (
               <Link href={s.href} className={cx('jp-card', s.status)}>
                 {body}
               </Link>

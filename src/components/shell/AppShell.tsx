@@ -202,6 +202,18 @@ export function AppShell({ session, children }: { session: ShellSession; childre
                 <Image src="/brand/jacks-ai-mark.png" alt="" width={23} height={28} priority />
               </Link>
             )}
+            {/* The Chats list was closed on a chat: open it again from here (tablet and desktop). */}
+            {chatPage && !history && (
+              <button
+                type="button"
+                className="as-iconbtn shell-desktop-only shell-open-chats"
+                aria-label="Open Chats"
+                data-tip="Open Chats"
+                onClick={() => setHistorySaved(true)}
+              >
+                <Icon name="panel-left" size={20} />
+              </button>
+            )}
             <nav aria-label="Breadcrumb" className="shell-crumb">
               {crumbs ? (
                 crumbs.items.map((c, i) => {

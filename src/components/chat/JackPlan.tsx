@@ -112,7 +112,31 @@ function StepState({ status }: { status: PlanStep['status'] }) {
  * The right-hand panel (v2 Conversation design): Jack's latest plan, which tools were used,
  * which model answered, and what the answers cost so far.
  */
-export function PlanPanel({ messages, liveModel }: { messages: ChatMessage[]; liveModel: string | null }) {
+export type PlanStatus = 'working' | 'waiting' | 'ready';
+
+/** Whether Jack is working, waiting for the person's OK, or ready (for the panel and its button). */
+export function planStatus(messages: ChatMessage[], liveModel: string | null): PlanStatus {
+  const answers = messages.filter((m) => m.role === 'assistant');
+  const latest = [...answers].reverse().find((m) => m.plan.length);
+  const last = answers.at(-1);
+  const steps = latest?.plan ?? [];
+  return last?.status === 'streaming' || liveModel || steps.some((s) => s.status === 'running')
+    ? 'working'
+    : steps.some((s) => s.status === 'waiting' || s.action?.status === 'pending')
+      ? 'waiting'
+      : 'ready';
+}
+
+export function PlanPanel({
+  messages,
+  liveModel,
+  onClose,
+}: {
+  messages: ChatMessage[];
+  liveModel: string | null;
+  /** The panel's close button. */
+  onClose?: () => void;
+}) {
   const jack = useJack();
   const answers = messages.filter((m) => m.role === 'assistant');
   const latest = [...answers].reverse().find((m) => m.plan.length);
@@ -120,15 +144,14 @@ export function PlanPanel({ messages, liveModel }: { messages: ChatMessage[]; li
   const used = [...new Set(answers.flatMap((m) => m.plan.map((s) => s.tool)))];
   const credits = answers.reduce((n, m) => n + m.credits, 0);
   const model = liveModel ?? last?.modelName ?? null;
-  const steps = latest?.plan ?? [];
-  const status =
-    last?.status === 'streaming' || liveModel || steps.some((s) => s.status === 'running')
-      ? 'working'
-      : steps.some((s) => s.status === 'waiting' || s.action?.status === 'pending')
-        ? 'waiting'
-        : 'ready';
+  const status = planStatus(messages, liveModel);
   return (
     <aside className="jp-panel" aria-label={`${jack.name}’s plan`}>
+      {onClose && (
+        <button type="button" className="jp-close" aria-label={`Close ${jack.name}’s plan`} onClick={onClose}>
+          <Icon name="x" size={16} />
+        </button>
+      )}
       <JackCard status={status} />
       <h2 className="jp-ov">{jack.name}’s plan</h2>
       {latest ? (

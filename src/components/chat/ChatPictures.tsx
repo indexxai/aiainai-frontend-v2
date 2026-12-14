@@ -98,6 +98,7 @@ export function ChatPictures({
                 <PictureActions
                   p={p}
                   name={label(p)}
+                  studio={step.href}
                   onChange={
                     onChange && step.imageId
                       ? () =>
@@ -129,12 +130,6 @@ export function ChatPictures({
           </li>
         ))}
       </ul>
-      {done && step.href && (
-        <Link href={step.href} className="cpx-more">
-          <Icon name="sliders-horizontal" size={14} />
-          More options in AI Image (shape, variations, edit part of it)
-        </Link>
-      )}
       <Dialog
         open={open !== null}
         title={open ? label(open) : ''}
@@ -149,6 +144,7 @@ export function ChatPictures({
             <PictureActions
               p={open}
               name={label(open)}
+              studio={step.href}
               onChange={
                 onChange && step.imageId
                   ? () => {
@@ -171,7 +167,18 @@ export function ChatPictures({
   );
 }
 
-function PictureActions({ p, name, onChange }: { p: Picture; name: string; onChange?: () => void }) {
+function PictureActions({
+  p,
+  name,
+  onChange,
+  studio,
+}: {
+  p: Picture;
+  name: string;
+  onChange?: () => void;
+  /** AI Image for this batch (shape, variations, edit part of it). */
+  studio?: string | null;
+}) {
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -200,6 +207,12 @@ function PictureActions({ p, name, onChange }: { p: Picture; name: string; onCha
           <Icon name="wand-sparkles" size={16} />
           <span className="cpx-tip">Change</span>
         </button>
+      )}
+      {studio && (
+        <Link className="cpx-act" href={studio} aria-label="Open in AI Image">
+          <Icon name="sliders-horizontal" size={16} />
+          <span className="cpx-tip">Open in AI Image</span>
+        </Link>
       )}
       {copy === 'failed' && (
         <span className="cpx-note" role="status">

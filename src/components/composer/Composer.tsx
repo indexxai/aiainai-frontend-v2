@@ -52,7 +52,7 @@ const MAX_HEIGHT = 240;
 
 /**
  * The prompt box from the designs: text, files (+), the apps Jack may use (Connectors), the model,
- * voice typing and send. A + in boxes that can't take files explains that instead of doing nothing.
+ * voice typing and send. Boxes that can't take files have no +.
  */
 export function Composer({
   menu,
@@ -269,7 +269,8 @@ export function Composer({
           />
         )}
         <div className="as-composer-bar">
-          {attachments ? (
+          {/* Only where files can be added (no placeholder + where they can't). */}
+          {attachments && (
             <IconButton
               icon="plus"
               variant="secondary"
@@ -278,15 +279,6 @@ export function Composer({
               title="Attach files: PDF, Word, Excel, CSV, text or images (up to 5, 20 MB each)"
               disabled={disabled}
               onClick={() => picker.current?.click()}
-            />
-          ) : (
-            <IconButton
-              icon="plus"
-              variant="secondary"
-              shape="pill"
-              label="Add files (coming soon)"
-              aria-disabled="true"
-              onClick={soon('Adding files here')}
             />
           )}
           {apps && <ConnectorsChip apps={apps} />}

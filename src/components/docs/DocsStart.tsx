@@ -66,8 +66,19 @@ export function DocsStart({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [outline, setOutline] = useState<OutlineState | null>(null);
+  // Type, popular ideas and templates sit under More, so the screen starts with just the box.
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const projectId = project?.id;
+  const yourDocs = useMemo(
+    () => (
+      <Link href="/docs/all" className="as-btn ghost sm shell-desktop-only">
+        <Icon name="layout-dashboard" size={16} />
+        Your documents
+      </Link>
+    ),
+    [],
+  );
   const here = project ? `/docs?project=${project.id}` : '/docs';
   useShellCrumbs({
     path: pathname,
@@ -86,6 +97,7 @@ export function DocsStart({
         : [{ label: project ? 'New document' : 'Docs' }]),
     ],
     ...(project ? { back: `/projects/${project.id}` } : {}),
+    actions: outline ? undefined : yourDocs,
   });
 
   const askOutline = async (text: string) => {
@@ -142,7 +154,7 @@ export function DocsStart({
   return (
     <div className="dk">
       <div className="dk-main">
-        <h1 className="title-lg dk-title">What would you like to write?</h1>
+        <h1 className="dk-title">What would you like to write?</h1>
         <p className="dk-sub">Describe it, and we’ll draft an outline for you to check first.</p>
         {project && (
           <p className="dk-project">
@@ -169,6 +181,7 @@ export function DocsStart({
           disabled={busy}
           onSend={askOutline}
           className="dk-composer"
+          elevated
         />
 
         {busy && (
@@ -178,58 +191,76 @@ export function DocsStart({
           </p>
         )}
 
-        <section aria-labelledby="dk-types">
-          <h2 id="dk-types" className="dk-label">
-            Type of document
-          </h2>
-          <div className="dk-types" role="radiogroup" aria-labelledby="dk-types">
-            {MAIN_TYPES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="radio"
-                aria-checked={type === t}
-                className={cx('dk-type', type === t && 'on')}
-                onClick={() => setType(t)}
-              >
-                <Icon name={TYPE_INFO[t].icon} size={18} />
-                <b>{TYPE_INFO[t].label}</b>
-                <span>{TYPE_INFO[t].hint}</span>
-              </button>
-            ))}
-          </div>
-        </section>
+        <button
+          type="button"
+          className={cx('dk-more', moreOpen && 'open')}
+          aria-expanded={moreOpen}
+          aria-controls="dk-more-panel"
+          onClick={() => setMoreOpen((o) => !o)}
+        >
+          <Icon name="sliders-horizontal" size={16} />
+          <span>
+            More <span className="dk-more-sum">· {TYPE_INFO[type].label}, ideas and templates</span>
+          </span>
+          <Icon name="chevron-down" size={16} className="dk-more-chev" />
+        </button>
 
-        <section aria-labelledby="dk-popular">
-          <h2 id="dk-popular" className="dk-ov">
-            Popular
-          </h2>
-          <div className="dk-popular">
-            {POPULAR.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className="as-row"
-                onClick={() => {
-                  setType(p.type);
-                  setBrief(p.brief);
-                  requestAnimationFrame(() => {
-                    const el = document.querySelector<HTMLTextAreaElement>('.dk-composer textarea');
-                    el?.focus();
-                    el?.setSelectionRange(el.value.length, el.value.length);
-                  });
-                }}
-              >
-                <Icon name={p.icon} size={18} className="lead" />
-                <span className="txt">{p.label}</span>
-                <Icon name="arrow-right" size={18} className="trail" />
-              </button>
-            ))}
+        {moreOpen && (
+          <div id="dk-more-panel" className="dk-more-panel">
+            <section aria-labelledby="dk-types">
+              <h2 id="dk-types" className="dk-label">
+                Type of document
+              </h2>
+              <div className="dk-types" role="radiogroup" aria-labelledby="dk-types">
+                {MAIN_TYPES.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={type === t}
+                    className={cx('dk-type', type === t && 'on')}
+                    onClick={() => setType(t)}
+                  >
+                    <Icon name={TYPE_INFO[t].icon} size={18} />
+                    <b>{TYPE_INFO[t].label}</b>
+                    <span>{TYPE_INFO[t].hint}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section aria-labelledby="dk-popular">
+              <h2 id="dk-popular" className="dk-label">
+                Popular
+              </h2>
+              <div className="dk-popular">
+                {POPULAR.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    className="as-row"
+                    onClick={() => {
+                      setType(p.type);
+                      setBrief(p.brief);
+                      requestAnimationFrame(() => {
+                        const el = document.querySelector<HTMLTextAreaElement>('.dk-composer textarea');
+                        el?.focus();
+                        el?.setSelectionRange(el.value.length, el.value.length);
+                      });
+                    }}
+                  >
+                    <Icon name={p.icon} size={18} className="lead" />
+                    <span className="txt">{p.label}</span>
+                    <Icon name="arrow-right" size={18} className="trail" />
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <Templates onPick={useTemplate} onBlank={() => void blank()} />
           </div>
-        </section>
+        )}
       </div>
-
-      <Templates onPick={useTemplate} onBlank={() => void blank()} />
     </div>
   );
 }
@@ -238,9 +269,11 @@ function Templates({ onPick, onBlank }: { onPick: (t: Template) => void; onBlank
   const [group, setGroup] = useState('All');
   const shown = group === 'All' ? TEMPLATES : TEMPLATES.filter((t) => t.group === group);
   return (
-    <aside className="dk-side" aria-labelledby="dk-tpl">
+    <section className="dk-side" aria-labelledby="dk-tpl">
       <div className="dk-side-head">
-        <h2 id="dk-tpl">Start from a template</h2>
+        <h2 id="dk-tpl" className="dk-label">
+          Start from a template
+        </h2>
         <Link href="/docs/all" className="dk-link">
           Your documents
         </Link>
@@ -270,7 +303,7 @@ function Templates({ onPick, onBlank }: { onPick: (t: Template) => void; onBlank
           </button>
         ))}
       </div>
-    </aside>
+    </section>
   );
 }
 

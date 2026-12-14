@@ -105,11 +105,17 @@ export function ChatsPanel({ items, nextCursor, heading, onClose, onChanged, cla
       <div className="cp-head">
         <h2>{heading ?? `Conversations with ${jack.name}`}</h2>
         <span className="cp-head-actions">
-          <Link href="/" className="as-iconbtn" aria-label="New conversation" title="New conversation">
+          <Link href="/" className="as-iconbtn" aria-label="New conversation" data-tip="New chat">
             <Icon name="message-square-plus" size={20} />
           </Link>
           {onClose && (
-            <IconButton icon="x" size="sm" label={`Close ${heading ?? 'list'}`} onClick={onClose} />
+            <IconButton
+              icon="x"
+              size="sm"
+              label={`Close ${heading ?? 'list'}`}
+              tip="below-end"
+              onClick={onClose}
+            />
           )}
         </span>
       </div>

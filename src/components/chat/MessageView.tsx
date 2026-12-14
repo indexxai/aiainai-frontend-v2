@@ -7,6 +7,7 @@ import type { ChatMessage } from '@/lib/chat/client';
 import type { Live } from '@/lib/chat/useChatThread';
 import { Markdown } from './Markdown';
 import { PlanCards } from './JackPlan';
+import { AskJack } from './AskJack';
 import type { PictureToChange } from './ChatPictures';
 import { AgentAvatar } from '@/components/jack/AgentAvatar';
 import { KIND_ICON, fileUrl } from '@/lib/files/files';
@@ -26,6 +27,10 @@ export interface AnswerActions {
   onActionChanged?: () => void;
   /** A picture's Change button: ask what to change in the composer. */
   onChangePicture?: (p: PictureToChange) => void;
+  /** Ask Jack: send a follow-up about this answer now. */
+  onAsk?: (text: string) => void;
+  /** Ask Jack: put a follow-up in the message box to finish. */
+  onDraft?: (text: string) => void;
   /** When plan credits come back, for the "not enough credits" card. */
   resetsOn?: string;
 }
@@ -202,9 +207,15 @@ export function AnswerMessage({
             />
           )}
           {actions.latest && (
-            <button type="button" className="as-iconbtn sm ch-yays" aria-label="YaysApp" title="YaysApp">
-              <span className="ch-yays-ic" aria-hidden="true" />
-            </button>
+            <AskJack
+              m={m}
+              busy={actions.busy}
+              actions={{
+                onAsk: (text) => actions.onAsk?.(text),
+                onDraft: (text) => actions.onDraft?.(text),
+                onChangePicture: actions.onChangePicture,
+              }}
+            />
           )}
         </div>
       )}

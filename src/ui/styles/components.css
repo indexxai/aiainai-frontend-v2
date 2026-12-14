@@ -463,6 +463,13 @@
 .rail .as-nav-item.active::before {
   left: -14px;
 }
+/* No ring around rail icons: the active one has its background and line on the left; keyboard
+   focus shows the same background (and the name beside it). */
+.rail .as-nav-item:focus-visible {
+  outline: none;
+  background: var(--surface-hover);
+  color: var(--ink);
+}
 .rail .as-nav {
   align-items: center;
 }

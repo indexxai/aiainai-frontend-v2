@@ -75,6 +75,8 @@ export function ImageStudio({
   const [hd, setHd] = useState(initial?.hd ?? false);
   const [style, setStyle] = useState<ImageStyle>(initial?.style ?? 'photo');
   const [negative, setNegative] = useState(initial?.negative ?? '');
+  // The settings below the prompt are folded away under More options until opened.
+  const [moreOpen, setMoreOpen] = useState(false);
   const [batch, setBatch] = useState<ImageBatch | null>(initial);
   const [selected, setSelected] = useState(initialIndex);
   const [busy, setBusy] = useState(false);
@@ -209,6 +211,16 @@ export function ImageStudio({
     if (errors.length) setRefError(errors.join(' '));
   };
   const canGenerate = prompt.trim().length >= 3 && enough && !!target;
+  // What More options is set to, shown on the button while it's closed.
+  const settingsSummary = [
+    RATIOS.find((r) => r.value === ratio)?.name,
+    STYLES.find((x) => x.value === style)?.label,
+    `${count} ${count === 1 ? 'picture' : 'pictures'}`,
+    hd ? 'Extra sharp' : 'Normal quality',
+    negative.trim() ? 'keeping things out' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const generateLabel = generating ? 'Generating…' : batch ? 'Generate again' : 'Generate';
 
   const improve = async () => {
@@ -440,98 +452,120 @@ export function ImageStudio({
                   </div>
                 )}
 
-                <fieldset className="is-field">
-                  <legend className="is-label">Picture shape</legend>
-                  <div className="is-ratios">
-                    {RATIOS.map((r) => (
-                      <button
-                        key={r.value}
-                        type="button"
-                        className={cx('is-ratio', ratio === r.value && 'on')}
-                        aria-pressed={ratio === r.value}
-                        aria-label={`${r.name} (${r.label}): ${r.hint}`}
-                        title={r.hint}
-                        onClick={() => setRatio(r.value)}
-                      >
-                        <span className="box" style={{ width: r.w, height: r.h }} aria-hidden />
-                        {r.name}
-                      </button>
-                    ))}
+                {/* Shape, look, how many, quality and what to keep out: under More options, so the panel stays simple. */}
+                <button
+                  type="button"
+                  className={cx('is-more', moreOpen && 'open')}
+                  aria-expanded={moreOpen}
+                  aria-controls="is-more-panel"
+                  onClick={() => setMoreOpen((o) => !o)}
+                >
+                  <span className="is-more-icon" aria-hidden>
+                    <Icon name="sliders-horizontal" size={18} />
+                  </span>
+                  <span className="is-more-text">
+                    <span className="is-more-name">More options</span>
+                    <span className="is-more-sum">{settingsSummary}</span>
+                  </span>
+                  <Icon name="chevron-down" size={16} className="is-more-chev" />
+                </button>
+                {moreOpen && (
+                  <div id="is-more-panel" className="is-more-panel">
+                    <fieldset className="is-field">
+                      <legend className="is-label">Picture shape</legend>
+                      <div className="is-ratios">
+                        {RATIOS.map((r) => (
+                          <button
+                            key={r.value}
+                            type="button"
+                            className={cx('is-ratio', ratio === r.value && 'on')}
+                            aria-pressed={ratio === r.value}
+                            aria-label={`${r.name} (${r.label}): ${r.hint}`}
+                            title={r.hint}
+                            onClick={() => setRatio(r.value)}
+                          >
+                            <span className="box" style={{ width: r.w, height: r.h }} aria-hidden />
+                            {r.name}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="is-help">
+                        {(() => {
+                          const r = RATIOS.find((x) => x.value === ratio)!;
+                          return `${r.name} (${r.label}) · good for ${r.hint}.`;
+                        })()}
+                      </p>
+                    </fieldset>
+
+                    <fieldset className="is-field">
+                      <legend className="is-label">Look</legend>
+                      <div className="is-styles">
+                        {STYLES.map((s) => (
+                          <Chip
+                            key={s.value}
+                            shape="tag"
+                            selected={style === s.value}
+                            onClick={() => setStyle(s.value)}
+                          >
+                            {s.label}
+                          </Chip>
+                        ))}
+                      </div>
+                      <p className="is-help">{STYLES.find((s) => s.value === style)?.hint}</p>
+                    </fieldset>
+
+                    <div className="is-field">
+                      <div className="is-label">How many pictures</div>
+                      <Tabs
+                        variant="segmented"
+                        label="How many pictures"
+                        value={String(count)}
+                        onChange={(v) => setCount(Number(v))}
+                        items={COUNTS.map((c) => ({ value: String(c), label: String(c) }))}
+                      />
+                      <p className="is-help">
+                        More pictures give you more to choose from.{' '}
+                        {target ? `Each one uses about ${target.credits} credits.` : 'Each one uses credits.'}
+                      </p>
+                    </div>
+
+                    <div className="is-field">
+                      <div className="is-label">Quality</div>
+                      <Tabs
+                        variant="segmented"
+                        label="Quality"
+                        value={hd ? 'hd' : 'standard'}
+                        onChange={(v) => setHd(v === 'hd')}
+                        items={[
+                          { value: 'standard', label: 'Normal' },
+                          { value: 'hd', label: 'Extra sharp (HD)' },
+                        ]}
+                      />
+                      <p className="is-help">
+                        {hd
+                          ? 'Bigger and sharper, for printing or large screens. Takes a little longer.'
+                          : 'Good for social media, websites and messages.'}
+                      </p>
+                    </div>
+
+                    <div className="is-field">
+                      <label htmlFor="is-neg" className="is-label">
+                        Anything to keep out? <span className="muted">(optional)</span>
+                      </label>
+                      <VoiceField value={negative} onChange={setNegative} maxLength={300}>
+                        <input
+                          id="is-neg"
+                          className="is-input"
+                          maxLength={300}
+                          placeholder="For example: words, people, a messy background"
+                          value={negative}
+                          onChange={(e) => setNegative(e.target.value)}
+                        />
+                      </VoiceField>
+                    </div>
                   </div>
-                  <p className="is-help">
-                    {(() => {
-                      const r = RATIOS.find((x) => x.value === ratio)!;
-                      return `${r.name} (${r.label}) · good for ${r.hint}.`;
-                    })()}
-                  </p>
-                </fieldset>
+                )}
 
-                <fieldset className="is-field">
-                  <legend className="is-label">Look</legend>
-                  <div className="is-styles">
-                    {STYLES.map((s) => (
-                      <Chip
-                        key={s.value}
-                        shape="tag"
-                        selected={style === s.value}
-                        onClick={() => setStyle(s.value)}
-                      >
-                        {s.label}
-                      </Chip>
-                    ))}
-                  </div>
-                  <p className="is-help">{STYLES.find((s) => s.value === style)?.hint}</p>
-                </fieldset>
-
-                <div className="is-field">
-                  <div className="is-label">How many pictures</div>
-                  <Tabs
-                    variant="segmented"
-                    label="How many pictures"
-                    value={String(count)}
-                    onChange={(v) => setCount(Number(v))}
-                    items={COUNTS.map((c) => ({ value: String(c), label: String(c) }))}
-                  />
-                  <p className="is-help">
-                    More pictures give you more to choose from.{' '}
-                    {target ? `Each one uses about ${target.credits} credits.` : 'Each one uses credits.'}
-                  </p>
-                </div>
-
-                <div className="is-field">
-                  <div className="is-label">Quality</div>
-                  <Tabs
-                    variant="segmented"
-                    label="Quality"
-                    value={hd ? 'hd' : 'standard'}
-                    onChange={(v) => setHd(v === 'hd')}
-                    items={[
-                      { value: 'standard', label: 'Normal' },
-                      { value: 'hd', label: 'Extra sharp (HD)' },
-                    ]}
-                  />
-                  <p className="is-help">
-                    {hd
-                      ? 'Bigger and sharper, for printing or large screens. Takes a little longer.'
-                      : 'Good for social media, websites and messages.'}
-                  </p>
-                </div>
-
-                <div className="is-field">
-                  <label htmlFor="is-neg" className="is-label">
-                    Anything to keep out? <span className="muted">(optional)</span>
-                  </label>
-                  <VoiceField value={negative} onChange={setNegative} maxLength={300}>
-                    <input
-                      id="is-neg"
-                      className="is-input"
-                      maxLength={300}
-                      placeholder="For example: words, people, a messy background"
-                      value={negative}
-                      onChange={(e) => setNegative(e.target.value)}
-                    />
-                  </VoiceField>
-                </div>
                 {/* All images, from the left panel too, after the settings (the header with its button is hidden on phones). */}
                 <Link href="/image/all" className="is-files">
                   <span className="is-files-icon" aria-hidden>

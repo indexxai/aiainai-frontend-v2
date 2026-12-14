@@ -24,6 +24,9 @@ import { AssistantContext } from '@/lib/assistant';
 import { usePendingApprovals } from '@/lib/approvals-count';
 import { NewProjectDialog } from '@/components/projects/NewProjectDialog';
 import { HISTORY_KEY, HistoryPanel } from './HistoryPanel';
+
+/** The Personal / Business switch in the top bar: hidden for now (set to true to bring it back). */
+const SHOW_SPACE_SWITCH = false;
 import './shell.css';
 import '@/components/space/space.css';
 
@@ -224,12 +227,14 @@ export function AppShell({ session, children }: { session: ShellSession; childre
                 <span aria-current="page">{title}</span>
               )}
             </nav>
-            <SpaceSwitch
-              space={session.space}
-              businessOpen={session.businessOpen}
-              comingSoon={pathname === '/captain-jack'}
-              className={cx('shell-space', pathname !== '/' && 'shell-space-away')}
-            />
+            {SHOW_SPACE_SWITCH && (
+              <SpaceSwitch
+                space={session.space}
+                businessOpen={session.businessOpen}
+                comingSoon={pathname === '/captain-jack'}
+                className={cx('shell-space', pathname !== '/' && 'shell-space-away')}
+              />
+            )}
             <div className="shell-header-actions">
               {crumbs?.actions}
               <Link

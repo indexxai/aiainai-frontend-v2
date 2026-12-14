@@ -337,6 +337,16 @@
 .is-suggest .as-row {
   width: 100%;
   min-height: 70px;
+  /* Just a thin outline: no fill until hovered. */
+  border: 1px solid var(--line);
+  background: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.is-suggest .as-row:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
 }
 .is-result {
   width: 100%;

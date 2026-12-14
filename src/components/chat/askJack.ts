@@ -65,7 +65,8 @@ export interface Traits {
   question: boolean;
 }
 
-const MONTHS = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+const MONTHS =
+  'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 const DATE_RE = new RegExp(
   [
     `\\b(?:${MONTHS})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?\\b`,
@@ -88,7 +89,9 @@ export function traitsOf(content: string): Traits {
   const email =
     /^\s*(?:\*\*)?subject(?:\*\*)?\s*:/im.test(prose) ||
     (/^\s*(?:dear|hi|hello|hey)\b[^\n]{0,40},\s*$/im.test(prose) &&
-      /^\s*(?:best|kind regards|regards|sincerely|thanks|thank you|cheers|warm regards)\b[^\n]{0,20},?\s*$/im.test(prose));
+      /^\s*(?:best|kind regards|regards|sincerely|thanks|thank you|cheers|warm regards)\b[^\n]{0,20},?\s*$/im.test(
+        prose,
+      ));
   const words = prose.split(/\s+/).filter(Boolean).length;
   const sections = lines.filter((l) => /^\s*#{1,4}\s+\S/.test(l)).length;
   const last = prose.trim().split('\n').pop()?.trim() ?? '';
@@ -139,12 +142,29 @@ export function askJackGuide(m: Pick<ChatMessage, 'content' | 'plan'>, name = 'J
           icon: 'wand-sparkles',
           label: pics.length > 1 ? 'Change picture 1' : 'Change this picture',
           hint: `Say what to change. ${name} keeps the rest the same.`,
-          do: { kind: 'change', imageId: s.imageId, index: first.index, thumbUrl: first.thumbUrl ?? first.url! },
+          do: {
+            kind: 'change',
+            imageId: s.imageId,
+            index: first.index,
+            thumbUrl: first.thumbUrl ?? first.url!,
+          },
         });
       }
       add(
-        ask('pic-more', 'images', 'Make 2 more versions', 'New takes on the same idea.', 'Make 2 more versions of this picture.'),
-        draft('pic-style', 'palette', 'Try another style', 'Pick a look, like 3D, cartoon or photo.', 'Make the same picture in this style: '),
+        ask(
+          'pic-more',
+          'images',
+          'Make 2 more versions',
+          'New takes on the same idea.',
+          'Make 2 more versions of this picture.',
+        ),
+        draft(
+          'pic-style',
+          'palette',
+          'Try another style',
+          'Pick a look, like 3D, cartoon or photo.',
+          'Make the same picture in this style: ',
+        ),
       );
       if (s.href) {
         add({
@@ -167,30 +187,80 @@ export function askJackGuide(m: Pick<ChatMessage, 'content' | 'plan'>, name = 'J
         });
       }
       add(
-        ask('doc-short', 'scissors', 'Make a shorter version', 'The key points on one page.', 'Make a shorter version of the doc.'),
-        draft('doc-add', 'plus', 'Add a section', 'Say what the new part should cover.', 'Add a section to the doc about '),
+        ask(
+          'doc-short',
+          'scissors',
+          'Make a shorter version',
+          'The key points on one page.',
+          'Make a shorter version of the doc.',
+        ),
+        draft(
+          'doc-add',
+          'plus',
+          'Add a section',
+          'Say what the new part should cover.',
+          'Add a section to the doc about ',
+        ),
       );
     } else if (s.tool === 'email' && done(s)) {
       seen.push('read your email');
       add(
-        ask('mail-urgent', 'mail-open', 'Which need a reply today?', `${name} picks the ones that matter.`, 'Which of these emails need a reply from me today?'),
-        ask('mail-reply', 'pen-line', 'Draft replies', `${name} writes them. Nothing is sent without your OK.`, 'Draft replies to the important emails.'),
+        ask(
+          'mail-urgent',
+          'mail-open',
+          'Which need a reply today?',
+          `${name} picks the ones that matter.`,
+          'Which of these emails need a reply from me today?',
+        ),
+        ask(
+          'mail-reply',
+          'pen-line',
+          'Draft replies',
+          `${name} writes them. Nothing is sent without your OK.`,
+          'Draft replies to the important emails.',
+        ),
       );
     } else if (s.tool === 'calendar' && done(s)) {
       seen.push('checked your calendar');
       add(
-        ask('cal-free', 'clock', 'Find a free hour', 'For a meeting or focus time this week.', 'Find a free hour in my calendar this week.'),
+        ask(
+          'cal-free',
+          'clock',
+          'Find a free hour',
+          'For a meeting or focus time this week.',
+          'Find a free hour in my calendar this week.',
+        ),
         draft('cal-add', 'calendar', 'Add an event', 'Say what and when.', 'Add an event to my calendar: '),
       );
     } else if (s.tool === 'browse' && done(s)) {
       seen.push('looked on the web');
       add(
-        ask('web-deeper', 'telescope', 'Dig deeper', 'More detail, with the sources.', 'Dig deeper into this and give me the sources.'),
-        ask('web-compare', 'table', 'Compare in a table', 'The options side by side.', 'Compare the options you found in a table.'),
+        ask(
+          'web-deeper',
+          'telescope',
+          'Dig deeper',
+          'More detail, with the sources.',
+          'Dig deeper into this and give me the sources.',
+        ),
+        ask(
+          'web-compare',
+          'table',
+          'Compare in a table',
+          'The options side by side.',
+          'Compare the options you found in a table.',
+        ),
       );
     } else if ((s.tool === 'drive' || s.tool === 'slack') && done(s)) {
       seen.push(s.tool === 'drive' ? 'looked in your Drive' : 'read your Slack');
-      add(ask('found-sum', 'list-checks', 'Sum it up in 3 points', 'Just what matters.', 'Sum up what you found in 3 points.'));
+      add(
+        ask(
+          'found-sum',
+          'list-checks',
+          'Sum it up in 3 points',
+          'Just what matters.',
+          'Sum up what you found in 3 points.',
+        ),
+      );
     } else if ((s.tool === 'send_email' || s.tool === 'send_slack' || s.tool === 'add_event') && done(s)) {
       seen.push(s.tool === 'add_event' ? 'added an event' : 'sent a message');
     }
@@ -201,59 +271,169 @@ export function askJackGuide(m: Pick<ChatMessage, 'content' | 'plan'>, name = 'J
   if (t.email) {
     has.push('an email draft');
     add(
-      draft('mail-send', 'send', 'Send this email', `Say who to. ${name} asks before sending.`, 'Send this email to '),
-      ask('mail-formal', 'briefcase', 'Make it more formal', 'Polite and professional.', 'Make this email more formal.'),
-      ask('mail-short', 'scissors', 'Make it shorter', 'Same message, fewer words.', 'Make this email shorter and friendlier.'),
+      draft(
+        'mail-send',
+        'send',
+        'Send this email',
+        `Say who to. ${name} asks before sending.`,
+        'Send this email to ',
+      ),
+      ask(
+        'mail-formal',
+        'briefcase',
+        'Make it more formal',
+        'Polite and professional.',
+        'Make this email more formal.',
+      ),
+      ask(
+        'mail-short',
+        'scissors',
+        'Make it shorter',
+        'Same message, fewer words.',
+        'Make this email shorter and friendlier.',
+      ),
     );
   }
   if (t.code) {
     has.push('code');
     add(
-      ask('code-explain', 'book-open', 'Explain the code', 'What each part does, in plain words.', 'Explain this code step by step in plain words.'),
-      ask('code-bugs', 'wrench', 'Check it for problems', 'Bugs, edge cases and fixes.', 'Check this code for bugs and problems, and fix them.'),
+      ask(
+        'code-explain',
+        'book-open',
+        'Explain the code',
+        'What each part does, in plain words.',
+        'Explain this code step by step in plain words.',
+      ),
+      ask(
+        'code-bugs',
+        'wrench',
+        'Check it for problems',
+        'Bugs, edge cases and fixes.',
+        'Check this code for bugs and problems, and fix them.',
+      ),
     );
   }
   if (t.table) {
     has.push('a table');
     add(
-      ask('table-doc', 'file-text', 'Put the table in a doc', 'Ready to share or download.', 'Put this table in a doc.'),
-      draft('table-col', 'table', 'Add a column', 'Say what the new column shows.', 'Add a column to the table for '),
+      ask(
+        'table-doc',
+        'file-text',
+        'Put the table in a doc',
+        'Ready to share or download.',
+        'Put this table in a doc.',
+      ),
+      draft(
+        'table-col',
+        'table',
+        'Add a column',
+        'Say what the new column shows.',
+        'Add a column to the table for ',
+      ),
     );
   }
   if (t.steps >= 3) {
     has.push('a list');
     add(
-      ask('list-check', 'list-checks', 'Make it a checklist doc', 'Tick things off as you go.', 'Turn this into a checklist doc.'),
-      draft('list-more', 'list-ordered', 'More on one point', 'Say which point to explain.', 'Tell me more about point '),
+      ask(
+        'list-check',
+        'list-checks',
+        'Make it a checklist doc',
+        'Tick things off as you go.',
+        'Turn this into a checklist doc.',
+      ),
+      draft(
+        'list-more',
+        'list-ordered',
+        'More on one point',
+        'Say which point to explain.',
+        'Tell me more about point ',
+      ),
     );
   }
   if (t.dates) {
     has.push('dates');
-    add(ask('dates-cal', 'calendar', 'Add it to my calendar', `${name} asks before adding anything.`, 'Add this to my calendar.'));
+    add(
+      ask(
+        'dates-cal',
+        'calendar',
+        'Add it to my calendar',
+        `${name} asks before adding anything.`,
+        'Add this to my calendar.',
+      ),
+    );
   }
   if (t.links) {
     has.push('links');
-    add(ask('links-check', 'globe', 'Check the links', `${name} opens them and tells you what they say.`, 'Open the links and tell me what they say.'));
+    add(
+      ask(
+        'links-check',
+        'globe',
+        'Check the links',
+        `${name} opens them and tells you what they say.`,
+        'Open the links and tell me what they say.',
+      ),
+    );
   }
   if (t.words >= 250) {
     has.push(t.sections >= 2 ? 'several sections' : 'a lot of detail');
     add(
-      ask('long-short', 'scissors', 'Give me the short version', 'The main points in 3 bullets.', 'Give me the short version in 3 bullet points.'),
-      ask('long-doc', 'file-text', 'Turn it into a doc', 'Keep it, edit it and share it.', 'Turn this answer into a doc.'),
+      ask(
+        'long-short',
+        'scissors',
+        'Give me the short version',
+        'The main points in 3 bullets.',
+        'Give me the short version in 3 bullet points.',
+      ),
+      ask(
+        'long-doc',
+        'file-text',
+        'Turn it into a doc',
+        'Keep it, edit it and share it.',
+        'Turn this answer into a doc.',
+      ),
     );
   }
   if (t.question) {
-    add(draft('reply', 'message-square', `Answer ${name}’s question`, `${name} asked you something at the end.`, ''));
+    add(
+      draft(
+        'reply',
+        'message-square',
+        `Answer ${name}’s question`,
+        `${name} asked you something at the end.`,
+        '',
+      ),
+    );
   }
   if (t.words > 0 && t.words < 60 && !m.plan?.length) {
-    add(ask('short-more', 'book-open', 'Explain in more detail', 'A fuller answer with examples.', 'Explain this in more detail, with an example.'));
+    add(
+      ask(
+        'short-more',
+        'book-open',
+        'Explain in more detail',
+        'A fuller answer with examples.',
+        'Explain this in more detail, with an example.',
+      ),
+    );
   }
 
   // Always useful, to fill up the list.
   const general = [
-    ask('simpler', 'lightbulb', 'Explain it more simply', 'Easy words, no jargon.', 'Explain this in simpler words.'),
+    ask(
+      'simpler',
+      'lightbulb',
+      'Explain it more simply',
+      'Easy words, no jargon.',
+      'Explain this in simpler words.',
+    ),
     draft('translate', 'globe', 'Translate it', 'Type the language you want.', 'Translate this into '),
-    ask('next', 'compass', 'What should I do next?', `${name} suggests the next steps.`, 'Based on this, what should I do next?'),
+    ask(
+      'next',
+      'compass',
+      'What should I do next?',
+      `${name} suggests the next steps.`,
+      'Based on this, what should I do next?',
+    ),
   ];
   for (const g of general) if (items.length < MIN_ITEMS) add(g);
 

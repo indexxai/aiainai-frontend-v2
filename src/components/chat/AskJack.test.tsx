@@ -54,7 +54,11 @@ describe('AskJack', () => {
   it('moves between suggestions with the arrow keys', () => {
     setup('Hello');
     fireEvent.click(screen.getByRole('button', { name: 'Ask Jack' }));
-    const items = screen.getAllByRole('button').filter((b) => b.classList.contains('aj-item')) as [HTMLElement, HTMLElement, ...HTMLElement[]];
+    const items = screen.getAllByRole('button').filter((b) => b.classList.contains('aj-item')) as [
+      HTMLElement,
+      HTMLElement,
+      ...HTMLElement[],
+    ];
     fireEvent.keyDown(items[0], { key: 'ArrowDown' });
     expect(document.activeElement).toBe(items[1]);
     fireEvent.keyDown(items[1], { key: 'ArrowUp' });

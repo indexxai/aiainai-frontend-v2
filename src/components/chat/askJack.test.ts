@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { PlanStep } from '@/lib/chat/client';
 import { askJackGuide, traitsOf } from './askJack';
 
-const ids = (content: string, plan: PlanStep[] = []) => askJackGuide({ content, plan }).items.map((i) => i.id);
+const ids = (content: string, plan: PlanStep[] = []) =>
+  askJackGuide({ content, plan }).items.map((i) => i.id);
 
 const imageStep = (status: PlanStep['status'] = 'done'): PlanStep => ({
   tool: 'image',
@@ -56,7 +57,12 @@ describe('traitsOf', () => {
 describe('askJackGuide', () => {
   it('suggests picture actions first for pictures', () => {
     const g = askJackGuide({ content: 'Here are your pictures.', plan: [imageStep()] });
-    expect(g.items.map((i) => i.id).slice(0, 4)).toEqual(['pic-change', 'pic-more', 'pic-style', 'pic-studio']);
+    expect(g.items.map((i) => i.id).slice(0, 4)).toEqual([
+      'pic-change',
+      'pic-more',
+      'pic-style',
+      'pic-studio',
+    ]);
     expect(g.items[0]!.do).toEqual({
       kind: 'change',
       imageId: 'g1',
@@ -85,7 +91,15 @@ describe('askJackGuide', () => {
   it('tells the person when Jack waits for their OK', () => {
     const g = askJackGuide({
       content: 'I drafted it.',
-      plan: [{ tool: 'send_email', title: 'Email to Sara', status: 'waiting', detail: 'Needs your OK', href: null }],
+      plan: [
+        {
+          tool: 'send_email',
+          title: 'Email to Sara',
+          status: 'waiting',
+          detail: 'Needs your OK',
+          href: null,
+        },
+      ],
     });
     expect(g.note).toMatch(/waiting for your OK on “Email to Sara”/);
   });
@@ -96,7 +110,10 @@ describe('askJackGuide', () => {
   });
 
   it('suggests email help for an email draft, with Send in the box to finish', () => {
-    const g = askJackGuide({ content: 'Subject: Hello\n\nHi Sara,\n\nSee you soon.\n\nBest,\nAli', plan: [] });
+    const g = askJackGuide({
+      content: 'Subject: Hello\n\nHi Sara,\n\nSee you soon.\n\nBest,\nAli',
+      plan: [],
+    });
     expect(g.items[0]).toMatchObject({ id: 'mail-send', do: { kind: 'draft', text: 'Send this email to ' } });
     expect(g.summary).toBe('This answer has an email draft. Here’s what you can do next.');
   });

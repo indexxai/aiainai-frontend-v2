@@ -184,7 +184,9 @@ export function AskJack({
                     <span className="aj-hint">{it.hint}</span>
                   </span>
                   <Icon
-                    name={it.do.kind === 'ask' ? 'arrow-up' : it.do.kind === 'open' ? 'arrow-right' : 'pencil'}
+                    name={
+                      it.do.kind === 'ask' ? 'arrow-up' : it.do.kind === 'open' ? 'arrow-right' : 'pencil'
+                    }
                     size={14}
                     className="aj-go"
                   />
@@ -195,7 +197,9 @@ export function AskJack({
           <p className="aj-foot">
             {busy
               ? `${jack.name} is still answering. You can send these when the answer is done.`
-              : 'Tap one to send it to ' + jack.name + '. The ones with ✎ go in the message box for you to finish.'}
+              : 'Tap one to send it to ' +
+                jack.name +
+                '. The ones with ✎ go in the message box for you to finish.'}
           </p>
         </div>
       )}

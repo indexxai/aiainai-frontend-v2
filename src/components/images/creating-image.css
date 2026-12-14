@@ -1,0 +1,171 @@
+/* "Creating image": a dot grid with a blue glow drifting through it, and the percentage. */
+.ci {
+  --ci-bg: #070708;
+  --ci-dot: rgb(255 255 255 / 0.09);
+  --ci-blue: #2f8cff;
+  --ci-blue-2: #1f6dff;
+  --ci-ink: rgb(255 255 255 / 0.82);
+  --ci-pill: rgb(255 255 255 / 0.08);
+  --ci-gap: 12px;
+  --ci-p: 0.25;
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ci-bg);
+  isolation: isolate;
+}
+[data-theme='light'] .ci {
+  --ci-bg: #f3f4f7;
+  --ci-dot: rgb(24 24 27 / 0.12);
+  --ci-blue: #2f7bff;
+  --ci-blue-2: #5b9dff;
+  --ci-ink: rgb(24 24 27 / 0.78);
+  --ci-pill: rgb(24 24 27 / 0.06);
+}
+.ci.compact {
+  --ci-gap: 8px;
+  min-height: 0;
+  height: 100%;
+  border-radius: inherit;
+}
+
+/* The dots: one layer of faint dots, and the glow showing through the same dots. */
+.ci-dots {
+  position: absolute;
+  inset: 8% 6%;
+  -webkit-mask:
+    radial-gradient(circle, #000 1.6px, transparent 2px) 0 0 / var(--ci-gap) var(--ci-gap),
+    radial-gradient(ellipse at center, #000 45%, transparent 75%);
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(circle, #000 1.6px, transparent 2px) 0 0 / var(--ci-gap) var(--ci-gap),
+    radial-gradient(ellipse at center, #000 45%, transparent 75%);
+  mask-composite: intersect;
+  background: var(--ci-dot);
+}
+.ci.compact .ci-dots {
+  inset: 0;
+}
+.ci-glow {
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      var(--ci-blue) 0,
+      color-mix(in srgb, var(--ci-blue) 55%, transparent) calc(10% + 18% * var(--ci-p)),
+      transparent calc(28% + 30% * var(--ci-p))
+    ),
+    radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--ci-blue-2) 70%, transparent) 0,
+      transparent calc(22% + 18% * var(--ci-p))
+    );
+  /* Bigger than the box, so moving them moves the glows around inside it. */
+  background-size:
+    170% 170%,
+    150% 150%;
+  background-repeat: no-repeat;
+  animation:
+    ci-drift 7s ease-in-out infinite,
+    ci-breathe 2.4s ease-in-out infinite;
+}
+/* The two glows wander through the grid. */
+@keyframes ci-drift {
+  0%,
+  100% {
+    background-position:
+      45% 40%,
+      70% 65%;
+  }
+  25% {
+    background-position:
+      30% 55%,
+      40% 70%;
+  }
+  50% {
+    background-position:
+      55% 65%,
+      30% 35%;
+  }
+  75% {
+    background-position:
+      65% 45%,
+      60% 30%;
+  }
+}
+@keyframes ci-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ci-label {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  z-index: 1;
+  color: var(--ci-ink);
+  font: 400 15px/20px var(--font-sans);
+  /* A soft shimmer across the words. */
+  background: linear-gradient(
+      100deg,
+      var(--ci-ink) 35%,
+      color-mix(in srgb, var(--ci-ink) 35%, transparent) 50%,
+      var(--ci-ink) 65%
+    )
+    0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: ci-shimmer 2.2s linear infinite;
+}
+.ci.idle .ci-label {
+  animation: none;
+  -webkit-text-fill-color: currentColor;
+  background: none;
+  color: color-mix(in srgb, var(--ci-ink) 60%, transparent);
+}
+@keyframes ci-shimmer {
+  from {
+    background-position: 125% 0;
+  }
+  to {
+    background-position: -125% 0;
+  }
+}
+.ci-pct {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1;
+  min-width: 52px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--ci-pill);
+  backdrop-filter: blur(6px);
+  color: var(--ci-blue);
+  font: 500 14px/20px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ci.compact .ci-pct {
+  right: 6px;
+  bottom: 6px;
+  min-width: 0;
+  padding: 2px 7px;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ci-glow,
+  .ci-label {
+    animation: none;
+  }
+}

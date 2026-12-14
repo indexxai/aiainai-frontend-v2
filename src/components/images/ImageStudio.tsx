@@ -34,6 +34,7 @@ import {
   type Reference,
 } from './ImageExtras';
 import './images.css';
+import { CreatingImage } from './CreatingImage';
 import { VoiceField } from '@/components/voice/Voice';
 
 type Caps = Schemas['ImageCapabilitiesDto'];
@@ -731,17 +732,26 @@ export function ImageStudio({
                         </span>
                       )}
                     </>
+                  ) : current?.status === 'waiting' && batch.status !== 'blocked' ? (
+                    <CreatingImage
+                      key={`${batch.id}-${current.index}`}
+                      className="is-making"
+                      label={
+                        batch.count > 1
+                          ? `Creating image ${current.index + 1} of ${batch.count}`
+                          : 'Creating image'
+                      }
+                      idle={current.index !== ready}
+                      since={batch.createdAt}
+                      ready={ready}
+                      total={batch.count}
+                    />
                   ) : (
                     <div className="is-stage-msg">
                       {batch.status === 'blocked' ? (
                         <>
                           <Icon name="shield-alert" size={24} />
                           <span>{batch.error?.message}</span>
-                        </>
-                      ) : current?.status === 'waiting' ? (
-                        <>
-                          <Icon name="loader-circle" size={24} className="as-spin" />
-                          <span>Making your image…</span>
                         </>
                       ) : (
                         <>
@@ -801,14 +811,14 @@ export function ImageStudio({
                           // eslint-disable-next-line @next/next/no-img-element -- served by the API with auth
                           <img src={img.thumbUrl} alt={`Image ${i + 1}`} />
                         ) : img.status === 'waiting' ? (
-                          <span>
-                            <Icon
-                              name={i === ready ? 'loader-circle' : 'clock'}
-                              size={20}
-                              className={i === ready ? 'as-spin' : undefined}
-                            />
-                            {i === ready ? `Making image ${i + 1}…` : 'Waiting'}
-                          </span>
+                          <CreatingImage
+                            compact
+                            label={`Creating image ${i + 1}`}
+                            idle={i !== ready}
+                            since={batch.createdAt}
+                            ready={ready}
+                            total={batch.count}
+                          />
                         ) : (
                           <span>
                             <Icon name="circle-alert" size={20} />
@@ -941,10 +951,7 @@ function ResultStage({ result }: { result: { kind: ToolKind; batch: ImageBatch }
       ) : (
         <div className="is-stage-msg" role="status">
           {b.status === 'generating' ? (
-            <>
-              <Icon name="loader-circle" size={28} className="as-spin" />
-              <span>{TOOL_TEXT[result.kind].wait}</span>
-            </>
+            <CreatingImage className="is-making" label={TOOL_TEXT[result.kind].wait} since={b.createdAt} />
           ) : (
             <>
               <Icon name={b.status === 'blocked' ? 'shield-alert' : 'circle-alert'} size={24} />

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, Icon, cx } from '@/ui';
 import type { PlanStep } from '@/lib/chat/client';
+import { CreatingImage } from '@/components/images/CreatingImage';
 
 type Picture = NonNullable<PlanStep['images']>[number];
 
@@ -56,8 +57,11 @@ async function toPng(blob: Blob): Promise<Blob> {
 export function ChatPictures({
   step,
   onChange,
+  since,
 }: {
   step: PlanStep;
+  /** When the answer started (for the percentage while pictures are made). */
+  since?: string;
   /** Change this picture: the composer asks what to change. Left out where changing isn't possible. */
   onChange?: (p: PictureToChange) => void;
 }) {
@@ -108,10 +112,14 @@ export function ChatPictures({
                 />
               </>
             ) : p.status === 'waiting' ? (
-              <div className="cpx-wait" style={{ aspectRatio: aspect(step.ratio) }} role="status">
-                <Icon name="image" size={22} />
-                <span>{step.detail.startsWith('Changing') ? 'Changing…' : 'Making…'}</span>
-              </div>
+              <CreatingImage
+                className="cpx-making"
+                style={{ aspectRatio: aspect(step.ratio) }}
+                label={step.detail.startsWith('Changing') ? 'Changing image' : 'Creating image'}
+                since={since}
+                ready={pics.filter((x) => x.status === 'done').length}
+                total={pics.length}
+              />
             ) : (
               <div className="cpx-wait cpx-bad" style={{ aspectRatio: aspect(step.ratio) }}>
                 <Icon name="circle-alert" size={20} />

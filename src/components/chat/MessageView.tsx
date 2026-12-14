@@ -145,6 +145,7 @@ export function AnswerMessage({
           steps={m.plan}
           onActionChanged={actions.onActionChanged}
           onChangePicture={actions.onChangePicture}
+          since={m.createdAt}
         />
       )}
       {m.content ? (

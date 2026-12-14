@@ -42,6 +42,8 @@ export function ChatThread({
   // A picture whose Change button was pressed: the next message says what to change in it.
   const [changing, setChanging] = useState<PictureToChange | null>(null);
   const [focusKey, setFocusKey] = useState(0);
+  // The message box's text, so Ask Jack can start a message for the person to finish.
+  const [draftText, setDraftText] = useState('');
 
   // In a project: Projects / the project / this chat, and back goes to the project.
   const project = detail.project;
@@ -121,6 +123,16 @@ export function ChatThread({
                       setChanging(p);
                       setFocusKey((k) => k + 1);
                     },
+                    onAsk: (text) => {
+                      if (running) return;
+                      stick.current = true;
+                      void thread.send(text, model, []);
+                    },
+                    onDraft: (text) => {
+                      // Keep anything already typed; add the start of the new message after it.
+                      if (text) setDraftText((cur) => (cur.trim() ? `${cur.trimEnd()}\n${text}` : text));
+                      setFocusKey((k) => k + 1);
+                    },
                   }}
                 />
               ),
@@ -150,6 +162,8 @@ export function ChatThread({
                       : `Reply to ${jack.name}…`
               }
               focusKey={focusKey}
+              text={draftText}
+              onTextChange={setDraftText}
               above={
                 changing && (
                   <div className="ct-changing">

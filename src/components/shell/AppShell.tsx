@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Dialog, Icon, Sidebar, cx, type LinkLike, type NavEntry } from '@/ui';
 import type { ShellSession } from '@/lib/session';
 import { SignOutButton } from '@/components/account/SignOutButton';
@@ -100,11 +100,22 @@ export function AppShell({ session, children }: { session: ShellSession; childre
     // once, on load
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Chats pressed on another section's page: go to Jack's home and open the list there.
+  const openChatsOnArrival = useRef(false);
+  const openChats = () => {
+    if (chatPage) {
+      setHistorySaved(!history);
+      return;
+    }
+    openChatsOnArrival.current = true;
+    router.push('/');
+  };
   useEffect(() => {
-    // Went to another section: close the list.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!chatPage) setHistorySaved(false);
-    // only when the page changes (opening Chats on another section's page is allowed)
+    // Arrived from Chats on another page: open the list. Went to another section: close it.
+    const open = chatPage && openChatsOnArrival.current;
+    openChatsOnArrival.current = false;
+    if (open || !chatPage) setHistorySaved(open);
+    // only when the page changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
   const section = sectionFor(pathname);
@@ -140,14 +151,14 @@ export function AppShell({ session, children }: { session: ShellSession; childre
       session.assistant,
       session.businessOpen,
     ).map((e) =>
-      // Chats opens and closes its panel instead of leaving the page.
+      // Chats opens and closes its panel on Jack's pages, and goes there from other sections.
       e.id === 'history'
         ? {
             ...e,
             href: undefined,
             active: history,
             pressed: history,
-            onClick: () => setHistorySaved(!history),
+            onClick: openChats,
           }
         : e,
     ),

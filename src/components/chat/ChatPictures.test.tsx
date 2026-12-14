@@ -33,7 +33,7 @@ describe('ChatPictures', () => {
     expect(screen.getByText('This one didn’t come out')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
     // Nothing to open in AI Image until one is ready.
-    expect(screen.queryByText(/More options in AI Image/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open in AI Image' })).toBeNull();
   });
 
   it('gives each picture Copy, Download and Change, and says which one is changed', () => {
@@ -56,12 +56,11 @@ describe('ChatPictures', () => {
       number: 2,
       thumbUrl: '/api/images/g1/files/1?variant=thumb',
     });
-    expect(
-      screen
-        .getByText(/More options in AI Image/)
-        .closest('a')!
-        .getAttribute('href'),
-    ).toBe('/image/g1');
+    // Each picture has an icon to open the batch in AI Image (shape, variations, edit part of it).
+    const studio = screen.getAllByRole('link', { name: 'Open in AI Image' });
+    expect(studio).toHaveLength(2);
+    expect(studio.every((a) => a.getAttribute('href') === '/image/g1')).toBe(true);
+    expect(screen.queryByText(/More options in AI Image/)).toBeNull();
   });
 
   it('shows a single picture in full, and no Change where it can’t be changed', () => {

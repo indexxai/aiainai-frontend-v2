@@ -26,12 +26,13 @@ export const MAIN_NAV: Section[] = [
   { id: 'jack', label: 'Jack of all trades', href: '/', icon: 'compass', space: 'personal' },
   { id: 'captain', label: 'Captain Jack', href: '/', icon: 'briefcase', space: 'business' },
   HISTORY,
+  // Making things first: pictures, websites & apps, docs; then the rest.
+  { id: 'image', label: 'Image', href: '/image', icon: 'image' },
+  { id: 'apps', label: 'Websites & apps', href: '/apps', icon: 'code' },
+  { id: 'docs', label: 'Docs', href: '/docs', icon: 'file-text' },
   { id: 'activity', label: 'Activity', href: '/activity', icon: 'history' },
   { id: 'approvals', label: 'Approvals', href: '/approvals', icon: 'hand' },
   { id: 'projects', label: 'Projects', href: '/projects', icon: 'folder' },
-  { id: 'docs', label: 'Docs', href: '/docs', icon: 'file-text' },
-  { id: 'apps', label: 'Websites & apps', href: '/apps', icon: 'code' },
-  { id: 'image', label: 'Image', href: '/image', icon: 'image' },
   { id: 'files', label: 'Files', href: '/files', icon: 'paperclip' },
   { id: 'wallet', label: 'Wallet', href: '/wallet', icon: 'credit-card' },
   { id: 'memory', label: 'Memory', href: '/memory', icon: 'brain' },
@@ -63,10 +64,10 @@ export const PHONE_TABS: Section[] = [
 
 export const PHONE_MORE: Section[] = [
   HISTORY,
-  { id: 'projects', label: 'Projects', href: '/projects', icon: 'folder' },
-  { id: 'docs', label: 'Docs', href: '/docs', icon: 'file-text' },
-  { id: 'apps', label: 'Websites & apps', href: '/apps', icon: 'code' },
   { id: 'image', label: 'Image', href: '/image', icon: 'image' },
+  { id: 'apps', label: 'Websites & apps', href: '/apps', icon: 'code' },
+  { id: 'docs', label: 'Docs', href: '/docs', icon: 'file-text' },
+  { id: 'projects', label: 'Projects', href: '/projects', icon: 'folder' },
   { id: 'files', label: 'Files', href: '/files', icon: 'paperclip' },
 ];
 

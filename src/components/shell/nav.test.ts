@@ -23,12 +23,12 @@ describe('navigation', () => {
       'Jack of all trades',
       'Captain Jack',
       'Chats',
+      'Image',
+      'Websites & apps',
+      'Docs',
       'Activity',
       'Approvals',
       'Projects',
-      'Docs',
-      'Websites & apps',
-      'Image',
       'Files',
       'Wallet',
       'Memory',
@@ -65,7 +65,15 @@ describe('navigation', () => {
     expect(isActive(FOOTER_NAV[0]!, '/connections')).toBe(true);
     expect(SIDEBAR_NAV.map((s) => s.id)).not.toContain('memory');
     expect(isActive(FOOTER_NAV[0]!, '/memory')).toBe(true);
-    expect(SIDEBAR_NAV.map((s) => s.label).slice(0, 2)).toEqual(['Chats', 'Activity']);
+    expect(SIDEBAR_NAV.map((s) => s.label)).toEqual([
+      'Chats',
+      'Image',
+      'Websites & apps',
+      'Docs',
+      'Activity',
+      'Approvals',
+      'Projects',
+    ]);
   });
 
   it('keeps Settings highlighted on the billing page', () => {

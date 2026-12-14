@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { cx } from '@/ui';
 import './creating-image.css';
 
@@ -19,6 +19,18 @@ export function estimatePercent(seconds: number, ready = 0, total = 1): number {
   const floor = (100 * Math.min(ready, count)) / count;
   return Math.max(1, Math.min(MAX_ESTIMATE, Math.round(Math.max(est, floor))));
 }
+
+/** A clock that ticks four times a second (the same value between ticks, as React needs). */
+const TICK_MS = 250;
+const tick = (onTick: () => void) => {
+  const t = setInterval(onTick, TICK_MS);
+  return () => clearInterval(t);
+};
+const still = () => () => {};
+const clockNow = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
+// The server can't know the browser's time: it (and the first render in the browser) shows the
+// percentage without the time, so both match, then the clock takes over.
+const noClock = () => null;
 
 const toTime = (since?: string | number | Date) => {
   if (since === undefined) return undefined;
@@ -57,13 +69,8 @@ export function CreatingImage({
     // A start in the future (clocks that disagree) counts from now.
     return t !== undefined && t <= Date.now() ? t : Date.now();
   });
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (idle) return;
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [idle]);
-  const pct = estimatePercent((now - start) / 1000, ready, total);
+  const now = useSyncExternalStore(idle ? still : tick, clockNow, noClock);
+  const pct = estimatePercent(now === null ? 0 : (now - start) / 1000, ready, total);
   // The glow grows as it gets closer to done.
   const glow = { '--ci-p': (idle ? 0 : pct) / 100 } as CSSProperties;
 

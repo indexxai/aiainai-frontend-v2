@@ -1,7 +1,7 @@
 'use client';
 import { useJack } from '@/lib/assistant';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/ui';
 import { Composer } from '@/components/composer/Composer';
 import { useShellCrumbs } from '@/components/shell/crumbs';
@@ -9,14 +9,16 @@ import type { ChatDetail } from '@/lib/chat/client';
 import { useChatThread } from '@/lib/chat/useChatThread';
 import { takeDraft } from '@/lib/draft';
 import { AUTO, nameOf, type ModelMenu } from '@/lib/models';
-import { PlanPanel } from './JackPlan';
+import { PlanPanel, planStatus } from './JackPlan';
 import { AnswerMessage, UserMessage } from './MessageView';
 import type { PictureToChange } from './ChatPictures';
-import { Icon } from '@/ui';
+import { Icon, cx } from '@/ui';
 import { api } from '@/lib/api/client';
 import './chat.css';
 
 const NEAR_BOTTOM_PX = 160;
+/** Kept in this browser so Jack's plan panel stays open (or closed) from one chat to the next. */
+export const PLAN_KEY = 'aiainai-plan-open';
 
 /** One conversation: messages, the streaming answer, and the follow-up box. */
 export function ChatThread({
@@ -45,9 +47,54 @@ export function ChatThread({
   // The message box's text, so Ask Jack can start a message for the person to finish.
   const [draftText, setDraftText] = useState('');
 
+  // Jack's plan (the panel on the right): closed until the person opens it; remembered here.
+  const [planOpen, setPlanOpen] = useState(false);
+  const setPlanSaved = (v: boolean) => {
+    setPlanOpen(v);
+    try {
+      localStorage.setItem(PLAN_KEY, v ? 'open' : 'closed');
+    } catch {
+      // storage blocked: still opens and closes for this visit
+    }
+  };
+  useEffect(() => {
+    // Read after the first render (the server can't see this browser's choice).
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem(PLAN_KEY) === 'open') setPlanOpen(true);
+    } catch {
+      // storage blocked: the panel starts closed
+    }
+  }, []);
+  const status = planStatus(state.messages, state.live?.modelName ?? null);
+  const planButton = useMemo(
+    () => (
+      <button
+        type="button"
+        className={cx('as-iconbtn ct-plan-btn', planOpen && 'on')}
+        aria-pressed={planOpen}
+        aria-label={`${planOpen ? 'Hide' : 'Show'} ${jack.name}’s plan${status === 'working' ? ` (${jack.name} is working)` : status === 'waiting' ? ' (waiting for your OK)' : ''}`}
+        title={`${planOpen ? 'Hide' : 'Show'} ${jack.name}’s plan`}
+        onClick={() => {
+          setPlanOpen(!planOpen);
+          try {
+            localStorage.setItem(PLAN_KEY, planOpen ? 'closed' : 'open');
+          } catch {
+            // storage blocked
+          }
+        }}
+      >
+        <Icon name="panel-left" size={20} className="ct-plan-ic" />
+        {!planOpen && status !== 'ready' && <span className={cx('ct-plan-dot', status)} aria-hidden />}
+      </button>
+    ),
+    [planOpen, status, jack.name],
+  );
+
   // In a project: Projects / the project / this chat, and back goes to the project.
   const project = detail.project;
   useShellCrumbs({
+    actions: planButton,
     path: pathname,
     items: project
       ? [
@@ -217,7 +264,13 @@ export function ChatThread({
           </div>
         </div>
       </div>
-      <PlanPanel messages={state.messages} liveModel={state.live?.modelName ?? null} />
+      {planOpen && (
+        <PlanPanel
+          messages={state.messages}
+          liveModel={state.live?.modelName ?? null}
+          onClose={() => setPlanSaved(false)}
+        />
+      )}
     </div>
   );
 }

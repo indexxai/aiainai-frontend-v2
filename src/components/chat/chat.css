@@ -868,8 +868,10 @@ a.jp-card:focus-visible {
   color: var(--ink-muted);
 }
 .jp-panel {
+  position: relative;
   width: 320px;
   flex: none;
+  animation: jp-in 0.18s ease-out;
   border-left: 1px solid var(--line);
   background: var(--surface);
   padding: 20px;
@@ -997,8 +999,71 @@ a.jp-card:focus-visible {
   margin-top: auto;
 }
 @media (max-width: 1279px) {
-  .jp-panel {
+  .jp-panel,
+  .shell-header-actions .ct-plan-btn {
     display: none;
+  }
+}
+@keyframes jp-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+/* Close (×) at the panel's top right, over Jack's card. */
+.jp-close {
+  position: absolute;
+  top: 26px;
+  right: 26px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.jp-close:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.jp-close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* The header button that shows and hides Jack's plan (a panel-on-the-right icon). */
+.ct-plan-ic {
+  transform: scaleX(-1);
+}
+.shell-header-actions .ct-plan-btn.on {
+  background: var(--surface-hover);
+}
+.ct-plan-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--ink);
+  box-sizing: content-box;
+}
+.ct-plan-dot.working {
+  animation: ct-plan-pulse 1.2s ease-in-out infinite;
+}
+@keyframes ct-plan-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jp-panel,
+  .ct-plan-dot.working {
+    animation: none;
   }
 }
 .ch-learned {

@@ -28,7 +28,8 @@ describe('ChatPictures', () => {
 
   it('keeps a place for pictures still coming, and shows one that did not come out', () => {
     render(<ChatPictures step={step([pic(0, 'waiting'), pic(1, 'failed')], 'Making 2 pictures…')} />);
-    expect(screen.getByRole('status').textContent!.trim()).toBe('Making…');
+    const bar = screen.getByRole('progressbar', { name: 'Creating image' });
+    expect(bar.textContent).toMatch(/^Creating image\d+%$/);
     expect(screen.getByText('This one didn’t come out')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
     // Nothing to open in AI Image until one is ready.

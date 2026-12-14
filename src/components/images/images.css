@@ -938,3 +938,17 @@
     width: auto;
   }
 }
+
+/* The "Creating image" dots fill the stage while a picture is made. */
+.ci.is-making {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  border-radius: 0;
+}
+.is-thumb .ci {
+  pointer-events: none;
+}
+.is-thumb .ci .ci-dots {
+  padding: 0;
+}

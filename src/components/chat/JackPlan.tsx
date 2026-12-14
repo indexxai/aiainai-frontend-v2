@@ -38,8 +38,11 @@ export function PlanCards({
   steps,
   onActionChanged,
   onChangePicture,
+  since,
 }: {
   steps: PlanStep[];
+  /** When the answer started (for the picture percentage). */
+  since?: string;
   onActionChanged?: () => void;
   /** A picture's Change button (pictures show right in the chat). */
   onChangePicture?: (p: PictureToChange) => void;
@@ -72,7 +75,7 @@ export function PlanCards({
             ) : (
               <div className={cx('jp-card', s.status)}>{body}</div>
             )}
-            {pictures && <ChatPictures step={s} onChange={onChangePicture} />}
+            {pictures && <ChatPictures step={s} onChange={onChangePicture} since={since} />}
             {s.tool === 'image' && s.status === 'failed' && /credits/i.test(s.detail) && (
               <Link href="/settings/billing/plans" className="cpx-more jp-topup">
                 <Icon name="credit-card" size={14} />

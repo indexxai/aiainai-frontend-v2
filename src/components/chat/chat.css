@@ -1418,7 +1418,11 @@ a.jp-card:focus-visible {
   background: var(--surface-hover);
   color: var(--ink);
 }
-.aj-tip {
+.ch-act {
+  position: relative;
+}
+.aj-tip,
+.ch-tip {
   position: absolute;
   bottom: calc(100% + 6px);
   left: 50%;
@@ -1439,7 +1443,9 @@ a.jp-card:focus-visible {
   z-index: 5;
 }
 .aj-btn:hover .aj-tip,
-.aj-btn:focus-visible .aj-tip {
+.aj-btn:focus-visible .aj-tip,
+.ch-act:hover .ch-tip,
+.ch-act:focus-visible .ch-tip {
   opacity: 1;
   transform: translate(-50%, 0);
 }
@@ -1609,6 +1615,7 @@ a.jp-card:focus-visible {
     animation: none;
   }
   .aj-tip,
+  .ch-tip,
   .aj-go {
     transition: none;
   }

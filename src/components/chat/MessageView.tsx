@@ -2,7 +2,8 @@
 import { useJack } from '@/lib/assistant';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Badge, Button, Icon, IconButton, cx } from '@/ui';
+import { Badge, Button, Icon, cx } from '@/ui';
+import type { IconName } from '@/ui/icons';
 import type { ChatMessage } from '@/lib/chat/client';
 import type { Live } from '@/lib/chat/useChatThread';
 import { Markdown } from './Markdown';
@@ -35,12 +36,42 @@ export interface AnswerActions {
   resetsOn?: string;
 }
 
+/** An icon under a message, with its name in a tooltip above it on hover or keyboard focus. */
+function ActionButton({
+  icon,
+  label,
+  pressed,
+  disabled,
+  onClick,
+}: {
+  icon: IconName;
+  label: string;
+  pressed?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="as-iconbtn sm ch-act"
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon name={icon} size={16} />
+      <span className="ch-tip" aria-hidden="true">
+        {label}
+      </span>
+    </button>
+  );
+}
+
 function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
-    <IconButton
+    <ActionButton
       icon={done ? 'check' : 'copy'}
-      size="sm"
       label={done ? 'Copied' : label}
       onClick={async () => {
         try {
@@ -184,24 +215,21 @@ export function AnswerMessage({
       {m.status === 'complete' && (
         <div className="ch-actions">
           <CopyButton text={m.content} label="Copy answer" />
-          <IconButton
+          <ActionButton
             icon="thumbs-up"
-            size="sm"
             label="Good answer"
             pressed={m.feedback === 'up'}
             onClick={() => actions.onFeedback(m.feedback === 'up' ? null : 'up')}
           />
-          <IconButton
+          <ActionButton
             icon="thumbs-down"
-            size="sm"
             label="Bad answer"
             pressed={m.feedback === 'down'}
             onClick={() => actions.onFeedback(m.feedback === 'down' ? null : 'down')}
           />
           {actions.latest && (
-            <IconButton
+            <ActionButton
               icon="rotate-ccw"
-              size="sm"
               label="Regenerate"
               disabled={actions.busy}
               onClick={() => actions.onRegenerate()}

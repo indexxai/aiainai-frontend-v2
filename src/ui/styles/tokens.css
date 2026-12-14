@@ -41,6 +41,7 @@
   --tip-bg: #242427;
   --tip-ink: #f4f4f5;
   --tip-line: #3a3a3e;
+  --tip-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
 }
 [data-theme='light'] {
   --bg: #f7f7f8;
@@ -79,9 +80,10 @@
   --tool-drive: var(--ink-muted);
   --shadow-pop: 0 8px 24px rgba(24, 24, 27, 0.12), 0 0 0 1px rgba(24, 24, 27, 0.06);
   --shadow-composer: 0 6px 24px rgba(24, 24, 27, 0.08);
-  --tip-bg: #18181b;
-  --tip-ink: #ffffff;
-  --tip-line: #18181b;
+  --tip-bg: #ffffff;
+  --tip-ink: #18181b;
+  --tip-line: #e4e4e7;
+  --tip-shadow: 0 4px 14px rgb(24 24 27 / 0.1);
 }
 :root {
   --space-1: 4px;

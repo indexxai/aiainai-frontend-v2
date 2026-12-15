@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Banner, Button, Dialog, Icon } from '@/ui';
 import { formatDay } from '@/lib/credits';
 import { PLAN_NAMES, PLANS, startCheckout, usd, usd2, type PlanKey, type PlanOffer } from './checkout';
-import { INDEXX_PAY_SUPPORTS, providerName, type CheckoutProvider } from './provider';
+import { INDEXX_PAY_SUPPORTS, IndexxPayMark, providerName, type CheckoutProvider } from './provider';
 import './plans.css';
 
 export type { PlanOffer } from './checkout';
@@ -90,7 +90,13 @@ export function BuyPlanDialog({
             <Button variant="ghost" onClick={() => onPick(null)} disabled={paying}>
               Cancel
             </Button>
-            <Button variant="primary" icon="lock" loading={paying} onClick={() => offer && void pay(offer)}>
+            <Button
+              variant="primary"
+              icon={provider === 'indexx_pay' ? undefined : 'lock'}
+              loading={paying}
+              onClick={() => offer && void pay(offer)}
+            >
+              {provider === 'indexx_pay' && !paying && <IndexxPayMark />}
               {offer ? `Pay ${usd(offer.cents)} with ${providerName(provider)}` : 'Pay'}
             </Button>
           </>

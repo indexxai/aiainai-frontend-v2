@@ -159,6 +159,14 @@
 .pl-foot svg {
   vertical-align: -2px;
 }
+/* indexx Pay's mark: a small rounded square, on the pay button and the secure-payment lines. */
+.ip-mark {
+  flex: none;
+  border-radius: 3px;
+}
+.pl-foot .ip-mark {
+  vertical-align: -2px;
+}
 .pl-foot a {
   color: var(--ink);
 }

@@ -11,7 +11,7 @@ import { CreditsBanner } from './CreditsBanner';
 import { PlanReminder, planReminder } from './PlanReminder';
 import { planText } from '@/lib/plan-names';
 import { PACKS, PLANS, REMIND_DAYS, daysLeft, startCheckout, usd, type PlanOffer } from './checkout';
-import { INDEXX_PAY_SUPPORTS, providerName } from './provider';
+import { INDEXX_PAY_SUPPORTS, IndexxPayMark, providerName } from './provider';
 import './billing.css';
 
 type Summary = Schemas['BillingSummaryDto'];
@@ -530,8 +530,12 @@ export function BillingView({
           </Banner>
         )}
         <p className="bl-muted sm bl-secure">
-          <Icon name="lock" size={14} /> Secure payment by {providerName(summary.checkoutProvider)}. You’ll
-          come back here when it’s done.
+          {summary.checkoutProvider === 'indexx_pay' ? (
+            <IndexxPayMark size={14} />
+          ) : (
+            <Icon name="lock" size={14} />
+          )}{' '}
+          Secure payment by {providerName(summary.checkoutProvider)}. You’ll come back here when it’s done.
         </p>
       </Dialog>
 

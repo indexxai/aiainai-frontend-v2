@@ -19,7 +19,7 @@ import {
   type PlanOffer,
 } from './checkout';
 import './plans.css';
-import { INDEXX_PAY_SUPPORTS, providerName, type CheckoutProvider } from './provider';
+import { INDEXX_PAY_SUPPORTS, IndexxPayMark, providerName, type CheckoutProvider } from './provider';
 
 type Tab = 'personal' | 'business';
 
@@ -389,9 +389,10 @@ export function PlansView({
       )}
 
       <p className="pl-foot">
-        <Icon name="lock" size={14} /> Paid securely with {providerName(provider)}; your payment details never
-        reach us. Prices in US dollars; your bank may add a conversion fee. Plans are for your Personal space
-        and never renew by themselves.{provider === 'indexx_pay' && ` ${INDEXX_PAY_SUPPORTS}`}{' '}
+        {provider === 'indexx_pay' ? <IndexxPayMark size={14} /> : <Icon name="lock" size={14} />} Paid
+        securely with {providerName(provider)}; your payment details never reach us. Prices in US dollars;
+        your bank may add a conversion fee. Plans are for your Personal space and never renew by themselves.
+        {provider === 'indexx_pay' && ` ${INDEXX_PAY_SUPPORTS}`}{' '}
         <Link href="/settings/billing">See billing and usage</Link>
       </p>
 

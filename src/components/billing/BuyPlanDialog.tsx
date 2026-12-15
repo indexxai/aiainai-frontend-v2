@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Banner, Button, Dialog, Icon } from '@/ui';
 import { formatDay } from '@/lib/credits';
 import { PLAN_NAMES, PLANS, startCheckout, usd, usd2, type PlanKey, type PlanOffer } from './checkout';
+import { INDEXX_PAY_SUPPORTS, providerName, type CheckoutProvider } from './provider';
 import './plans.css';
 
 export type { PlanOffer } from './checkout';
@@ -24,6 +25,7 @@ export function offerTitle(o: PlanOffer) {
  */
 export function BuyPlanDialog({
   offer,
+  provider,
   offers,
   current,
   spendable,
@@ -35,6 +37,8 @@ export function BuyPlanDialog({
 }: {
   /** What to confirm; null keeps the dialog closed. */
   offer: PlanOffer | null;
+  /** Who takes the payment (from the billing summary); Stripe when not known. */
+  provider?: CheckoutProvider;
   offers: PlanOffer[];
   current: PlanKey;
   spendable: number;
@@ -87,7 +91,7 @@ export function BuyPlanDialog({
               Cancel
             </Button>
             <Button variant="primary" icon="lock" loading={paying} onClick={() => offer && void pay(offer)}>
-              {offer ? `Pay ${usd(offer.cents)} with Stripe` : 'Pay'}
+              {offer ? `Pay ${usd(offer.cents)} with ${providerName(provider)}` : 'Pay'}
             </Button>
           </>
         }
@@ -139,7 +143,7 @@ export function BuyPlanDialog({
               </li>
               <li>
                 <Icon name="receipt" size={16} />
-                Stripe emails you a receipt, and it stays in Billing.
+                {providerName(provider)} emails you a receipt, and it stays in Billing.
               </li>
               {plus && (
                 <li>
@@ -158,9 +162,10 @@ export function BuyPlanDialog({
             {error && <Banner tone="warning">{error}</Banner>}
             <p className="pl-small">
               {returnTo
-                ? `You’ll pay on Stripe’s secure page, then come straight back to your ${backTo ?? 'project'}.`
-                : 'You’ll pay on Stripe’s secure page, then come straight back here.'}{' '}
+                ? `You’ll pay on ${providerName(provider)}’s secure page, then come straight back to your ${backTo ?? 'project'}.`
+                : `You’ll pay on ${providerName(provider)}’s secure page, then come straight back here.`}{' '}
               Charged in US dollars; your bank may convert it and add a fee.
+              {provider === 'indexx_pay' && ` ${INDEXX_PAY_SUPPORTS}`}
             </p>
           </div>
         )}

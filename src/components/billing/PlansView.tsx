@@ -19,6 +19,7 @@ import {
   type PlanOffer,
 } from './checkout';
 import './plans.css';
+import { INDEXX_PAY_SUPPORTS, providerName, type CheckoutProvider } from './provider';
 
 type Tab = 'personal' | 'business';
 
@@ -106,6 +107,7 @@ export function PlansView({
   interval,
   ended,
   mode,
+  provider,
   spendable,
   initialTab,
   cancelled = false,
@@ -120,6 +122,8 @@ export function PlansView({
   ended: { plan: PaidPlan; at: string } | null;
   /** Stripe, the local stand-in, or off. */
   mode: 'live' | 'sample' | 'off';
+  /** Who takes the payment. */
+  provider?: CheckoutProvider;
   spendable: number;
   initialTab: Tab;
   /** Came back from Stripe without paying. */
@@ -385,13 +389,15 @@ export function PlansView({
       )}
 
       <p className="pl-foot">
-        <Icon name="lock" size={14} /> Paid securely with Stripe; your card never reaches us. Prices in US
-        dollars; your bank may add a conversion fee. Plans are for your Personal space and never renew by
-        themselves. <Link href="/settings/billing">See billing and usage</Link>
+        <Icon name="lock" size={14} /> Paid securely with {providerName(provider)}; your payment details never
+        reach us. Prices in US dollars; your bank may add a conversion fee. Plans are for your Personal space
+        and never renew by themselves.{provider === 'indexx_pay' && ` ${INDEXX_PAY_SUPPORTS}`}{' '}
+        <Link href="/settings/billing">See billing and usage</Link>
       </p>
 
       <BuyPlanDialog
         offer={confirm}
+        provider={provider}
         offers={offers}
         current={current}
         spendable={spendable}

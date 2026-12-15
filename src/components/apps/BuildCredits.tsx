@@ -101,6 +101,7 @@ export function CreditsShort({
   const dialog = (
     <BuyPlanDialog
       offer={confirm}
+      provider={billing?.checkoutProvider}
       offers={offers}
       current={current}
       spendable={balance}

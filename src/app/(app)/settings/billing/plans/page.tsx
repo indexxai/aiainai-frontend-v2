@@ -23,6 +23,7 @@ export default async function PlansPage({
       interval={s.plan.interval}
       ended={s.plan.ended}
       mode={s.payments}
+      provider={s.checkoutProvider}
       spendable={s.credits.spendable}
       initialTab={tab === 'business' ? 'business' : 'personal'}
       cancelled={checkout === 'cancelled'}

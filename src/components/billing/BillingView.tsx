@@ -11,6 +11,7 @@ import { CreditsBanner } from './CreditsBanner';
 import { PlanReminder, planReminder } from './PlanReminder';
 import { planText } from '@/lib/plan-names';
 import { PACKS, PLANS, REMIND_DAYS, daysLeft, startCheckout, usd, type PlanOffer } from './checkout';
+import { INDEXX_PAY_SUPPORTS, providerName } from './provider';
 import './billing.css';
 
 type Summary = Schemas['BillingSummaryDto'];
@@ -334,12 +335,14 @@ export function BillingView({
             </span>
             <div>
               <div className="bl-strong">
-                {payments.mode === 'off' ? 'Payments are paused' : 'One-time payments, by Stripe'}
+                {payments.mode === 'off'
+                  ? 'Payments are paused'
+                  : `One-time payments, by ${providerName(summary.checkoutProvider)}`}
               </div>
               <div className="bl-muted sm">
                 {payments.mode === 'off'
                   ? 'Buying plans and credits is paused for a moment. Please try again later.'
-                  : 'Every payment is one-time: a plan runs for the month or year you pay for and never renews by itself. Card details stay with Stripe; receipts go to your email and stay below.'}
+                  : `Every payment is one-time: a plan runs for the month or year you pay for and never renews by itself. Payment details stay with ${providerName(summary.checkoutProvider)}; receipts go to your email and stay below.${summary.checkoutProvider === 'indexx_pay' ? ` ${INDEXX_PAY_SUPPORTS}` : ''}`}
               </div>
             </div>
           </div>
@@ -527,12 +530,14 @@ export function BillingView({
           </Banner>
         )}
         <p className="bl-muted sm bl-secure">
-          <Icon name="lock" size={14} /> Secure payment by Stripe. You’ll come back here when it’s done.
+          <Icon name="lock" size={14} /> Secure payment by {providerName(summary.checkoutProvider)}. You’ll
+          come back here when it’s done.
         </p>
       </Dialog>
 
       <BuyPlanDialog
         offer={buying}
+        provider={summary.checkoutProvider}
         offers={summary.offers}
         current={plan.key}
         spendable={credits.spendable}

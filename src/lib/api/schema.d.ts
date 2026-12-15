@@ -2644,6 +2644,11 @@ export interface components {
              * @enum {string}
              */
             payments: "live" | "sample" | "off";
+            /**
+             * @description Who takes the payment: indexx Pay where its key is set, otherwise Stripe
+             * @enum {string}
+             */
+            checkoutProvider: "indexx_pay" | "stripe";
         };
         HistoryItemDto: {
             id: string;

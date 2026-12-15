@@ -28,6 +28,8 @@ export function PaymentReturn({
   returnTo?: string | null;
 }) {
   const pathname = usePathname();
+  // indexx Pay checkouts carry our own ipgw_ reference; everything else came back from Stripe.
+  const provider = sessionId?.startsWith('ipgw_') ? 'indexx Pay' : 'Stripe';
   const router = useRouter();
   useShellCrumbs({
     path: pathname,
@@ -83,7 +85,7 @@ export function PaymentReturn({
     return (
       <Shell>
         <h1 className="pr-title">No payment to check</h1>
-        <p className="pr-text">This page shows a payment when you come back from Stripe.</p>
+        <p className="pr-text">This page shows a payment when you come back from checkout.</p>
         <Link href="/settings/billing" className="as-btn secondary pill">
           Go to billing
         </Link>
@@ -132,7 +134,7 @@ export function PaymentReturn({
                   View receipt
                 </a>
               ) : (
-                'Emailed to you by Stripe'
+                `Emailed to you by ${provider}`
               )}
             </dd>
           </div>
@@ -219,8 +221,8 @@ export function PaymentReturn({
           </h1>
           <p className="pr-text">
             {slow
-              ? 'If Stripe charged you, it appears here on its own, usually within a few minutes. You don’t need to pay again.'
-              : 'Checking with Stripe and adding it to your account. This usually takes a few seconds.'}
+              ? `If ${provider} charged you, it appears here on its own, usually within a few minutes. You don’t need to pay again.`
+              : `Checking with ${provider} and adding it to your account. This usually takes a few seconds.`}
           </p>
         </div>
         <ol className="pr-steps">
@@ -228,8 +230,8 @@ export function PaymentReturn({
             <Badge tone="info">Waiting</Badge>
             <span>
               {result?.amountCents
-                ? `Stripe is confirming your ${usd(result.amountCents)} payment`
-                : 'Checking with Stripe'}
+                ? `${provider} is confirming your ${usd(result.amountCents)} payment`
+                : `Checking with ${provider}`}
             </span>
           </li>
           <li>

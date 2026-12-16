@@ -110,4 +110,39 @@ describe('PlansView: plans that renew', () => {
     );
     expect(screen.getByText(/payment didn’t go through/i)).toBeTruthy();
   });
+
+  it('a cancelled subscriber back from indexx Pay sees when it ends, not "renews automatically", and no prepaid upgrade price', () => {
+    render(
+      <PlansView
+        {...base}
+        current="pro"
+        paidUntil={until}
+        interval="month"
+        subscribed
+        subscriptions
+        offers={[
+          {
+            plan: 'plus',
+            interval: 'month',
+            kind: 'upgrade',
+            cents: 3148,
+            credits: 5499,
+            monthlyCredits: 7500,
+            until,
+          },
+        ]}
+        subscription={{
+          status: 'cancelled',
+          plan: 'pro',
+          interval: 'month',
+          renewsOn: null,
+          endsOn: until,
+          paymentDue: false,
+        }}
+      />,
+    );
+    expect(screen.queryByText(/You’re subscribed/)).toBeNull();
+    expect(screen.getAllByText(/Ends /).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\$31\.48/)).toBeNull();
+  });
 });

@@ -163,10 +163,13 @@ export function PlansView({
     buy && mode !== 'off' ? offerFor(buy.plan, buy.interval) : null,
   );
   const [message, setMessage] = useState<{ tone: 'neutral' | 'warning' | 'success'; text: string } | null>(
-    subscribed
+    // Back from indexx Pay: only say "renews automatically" when it does (not after a cancel).
+    subscribed && !subscription?.endsOn
       ? {
           tone: 'success',
-          text: 'You’re subscribed. Your plan renews automatically; manage it here any time.',
+          text: subscription
+            ? 'You’re subscribed. Your plan renews automatically; manage it here any time.'
+            : 'You’re subscribed. It can take a moment to show here.',
         }
       : cancelled
         ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' }
@@ -306,7 +309,8 @@ export function PlansView({
               const isCurrent = p.key === current;
               const below = RANK[p.key] < RANK[current];
               const offer = p.key === 'free' ? null : offerFor(p.key, every);
-              const up = offer?.kind === 'upgrade';
+              // A subscriber changes plan on Manage plan (charged the difference there), not here.
+              const up = !subscription && offer?.kind === 'upgrade';
               const price = p.key === 'free' ? 0 : PLANS[p.key][every];
               return (
                 <section
@@ -321,7 +325,18 @@ export function PlansView({
                 >
                   <div className="pl-name">
                     <h2 id={`pl-${p.key}`}>{PLAN_NAMES[p.key]}</h2>
-                    {isCurrent && paidUntil ? (
+                    {isCurrent && subscription ? (
+                      <Badge
+                        tone={subscription.paymentDue ? 'warning' : 'success'}
+                        icon={subscription.paymentDue || subscription.endsOn ? 'clock' : 'check'}
+                      >
+                        {subscription.paymentDue
+                          ? 'Payment due'
+                          : subscription.endsOn
+                            ? `Ends ${formatDay(subscription.endsOn)}`
+                            : `Renews ${formatDay(subscription.renewsOn ?? paidUntil ?? '')}`}
+                      </Badge>
+                    ) : isCurrent && paidUntil ? (
                       <Badge tone={soon ? 'warning' : 'success'} icon={soon ? 'clock' : 'check'}>
                         Until {formatDay(paidUntil)}
                       </Badge>

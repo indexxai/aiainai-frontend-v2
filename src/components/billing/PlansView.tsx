@@ -241,7 +241,9 @@ export function PlansView({
         ? `Nothing renews by itself. Add a month or a year before ${formatDay(paidUntil)} to keep it${current === 'pro' ? ', or move up to Power for the time left' : ''}.`
         : paid
           ? 'Your plan was set up by our team. When you run low, add credits.'
-          : 'One payment each time: no subscription to cancel and no surprise charges. We remind you before it ends.';
+          : subscriptions
+            ? 'Subscribe and it renews automatically (cancel any time), or pay once for a month or a year with nothing renewing.'
+            : 'One payment each time: no subscription to cancel and no surprise charges. We remind you before it ends.';
 
   return (
     <div className="pl">
@@ -396,7 +398,7 @@ export function PlansView({
                     !(paid && !paidUntil) && (
                       <Button
                         className="pl-cta pl-subscribe"
-                        variant="ghost"
+                        variant="secondary"
                         disabled={going}
                         onClick={() => leave(() => startSubscription(p.key as PaidPlan, every))}
                       >

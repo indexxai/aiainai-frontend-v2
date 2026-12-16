@@ -12,6 +12,7 @@ import { PlanReminder, planReminder } from './PlanReminder';
 import { planText } from '@/lib/plan-names';
 import { PACKS, PLANS, REMIND_DAYS, daysLeft, startCheckout, usd, type PlanOffer } from './checkout';
 import { INDEXX_PAY_SUPPORTS, IndexxPayMark, providerName } from './provider';
+import { openManage } from './subscriptions';
 import './billing.css';
 
 type Summary = Schemas['BillingSummaryDto'];
@@ -97,6 +98,8 @@ export function BillingView({
     PACKS.find((p) => p.id === topup)?.id ?? '1200',
   );
   const [paying, setPaying] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const sub = summary.subscription ?? null;
   const [payError, setPayError] = useState<string | null>(null);
   const [paid, setPaid] = useState<{ tone: 'success' | 'neutral' | 'warning'; text: string } | null>(
     checkout === 'cancelled' ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' } : null,
@@ -188,7 +191,15 @@ export function BillingView({
             <h2 id="bl-plan" className="bl-ov">
               Plan
             </h2>
-            {plan.paidUntil ? (
+            {sub ? (
+              <Badge tone={sub.paymentDue ? 'warning' : sub.endsOn ? 'neutral' : 'success'} icon="clock">
+                {sub.paymentDue
+                  ? 'Payment due'
+                  : sub.endsOn
+                    ? `Ends ${formatDay(sub.endsOn)}`
+                    : `Renews ${formatDay(sub.renewsOn ?? plan.paidUntil ?? '')}`}
+              </Badge>
+            ) : plan.paidUntil ? (
               <Badge tone={soon ? 'warning' : 'neutral'} icon="clock">
                 Until {formatDay(plan.paidUntil)}
               </Badge>
@@ -201,11 +212,13 @@ export function BillingView({
             <div className="bl-muted">
               {plan.key === 'free'
                 ? 'No charge'
-                : plan.paidUntil
-                  ? plan.interval === 'year'
-                    ? 'Paid for a year'
-                    : 'Paid for a month'
-                  : 'Set up by our team'}
+                : sub
+                  ? `Renews every ${sub.interval}`
+                  : plan.paidUntil
+                    ? plan.interval === 'year'
+                      ? 'Paid for a year'
+                      : 'Paid for a month'
+                    : 'Set up by our team'}
               {' · '}
               {n(plan.monthlyCredits)} credits every month
             </div>
@@ -215,12 +228,34 @@ export function BillingView({
               ? plan.ended
                 ? `Your ${planText(plan.ended.label)} plan ended on ${formatDay(plan.ended.at)}.`
                 : `Monthly credits renew on ${reset}`
-              : plan.paidUntil
-                ? `Nothing renews by itself: after ${formatDay(plan.paidUntil)} you’re back on Free unless you pay again. We remind you before.`
-                : 'Nothing to pay.'}
+              : sub
+                ? sub.paymentDue
+                  ? `Your last payment didn’t go through. Update your card or pay another way on Manage plan within 14 days to keep ${planText(plan.label)}.`
+                  : sub.endsOn
+                    ? `Cancelled: you keep ${planText(plan.label)} until ${formatDay(sub.endsOn)}, then you’re back on Free. Changed your mind? Resume it on Manage plan.`
+                    : `Renews automatically on ${formatDay(sub.renewsOn ?? '')} for ${usd(PLANS[sub.plan][sub.interval])}. Cancel, change plan or update your card on Manage plan.`
+                : plan.paidUntil
+                  ? `Nothing renews by itself: after ${formatDay(plan.paidUntil)} you’re back on Free unless you pay again. We remind you before.`
+                  : 'Nothing to pay.'}
           </div>
           <div className="bl-card-btns">
-            {next && payments.mode !== 'off' ? (
+            {sub ? (
+              <Button
+                variant={sub.paymentDue ? 'primary' : 'secondary'}
+                size="sm"
+                loading={managing}
+                onClick={async () => {
+                  setManaging(true);
+                  const r = await openManage();
+                  if (r.kind === 'error') {
+                    setManaging(false);
+                    setPaid({ tone: 'warning', text: r.message });
+                  }
+                }}
+              >
+                Manage plan
+              </Button>
+            ) : next && payments.mode !== 'off' ? (
               <Button
                 variant={soon || plan.ended ? 'primary' : 'secondary'}
                 size="sm"
@@ -232,7 +267,7 @@ export function BillingView({
               </Button>
             ) : null}
             <Link href="/settings/billing/plans" className="as-btn ghost sm">
-              {plan.key === 'pro' ? 'Upgrade or pay by the year' : 'Compare plans'}
+              {plan.key === 'pro' && !sub ? 'Upgrade or pay yearly' : 'Compare plans'}
             </Link>
           </div>
         </section>
@@ -337,12 +372,16 @@ export function BillingView({
               <div className="bl-strong">
                 {payments.mode === 'off'
                   ? 'Payments are paused'
-                  : `One-time payments, by ${providerName(summary.checkoutProvider)}`}
+                  : summary.subscriptions
+                    ? `Pay once or subscribe, by ${providerName(summary.checkoutProvider)}`
+                    : `One-time payments, by ${providerName(summary.checkoutProvider)}`}
               </div>
               <div className="bl-muted sm">
                 {payments.mode === 'off'
                   ? 'Buying plans and credits is paused for a moment. Please try again later.'
-                  : `Every payment is one-time: a plan runs for the month or year you pay for and never renews by itself. Payment details stay with ${providerName(summary.checkoutProvider)}; receipts go to your email and stay below.${summary.checkoutProvider === 'indexx_pay' ? ` ${INDEXX_PAY_SUPPORTS}` : ''}`}
+                  : summary.subscriptions
+                    ? `Pay once for a month or a year, or subscribe so your plan renews automatically (cancel any time on Manage plan). Payment details stay with ${providerName(summary.checkoutProvider)}; receipts go to your email and stay below.${summary.checkoutProvider === 'indexx_pay' ? ` ${INDEXX_PAY_SUPPORTS}` : ''}`
+                    : `Every payment is one-time: a plan runs for the month or year you pay for and never renews by itself. Payment details stay with ${providerName(summary.checkoutProvider)}; receipts go to your email and stay below.${summary.checkoutProvider === 'indexx_pay' ? ` ${INDEXX_PAY_SUPPORTS}` : ''}`}
               </div>
             </div>
           </div>

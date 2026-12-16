@@ -20,6 +20,7 @@ import {
 } from './checkout';
 import './plans.css';
 import { INDEXX_PAY_SUPPORTS, IndexxPayMark, providerName, type CheckoutProvider } from './provider';
+import { openManage, startSubscription, type SubscriptionShown } from './subscriptions';
 
 type Tab = 'personal' | 'business';
 
@@ -112,6 +113,9 @@ export function PlansView({
   initialTab,
   cancelled = false,
   buy,
+  subscriptions = false,
+  subscription = null,
+  subscribed = false,
 }: {
   current: PlanKey;
   offers: PlanOffer[];
@@ -130,6 +134,12 @@ export function PlansView({
   cancelled?: boolean;
   /** Open "Get …" for this straight away (after signing up from the pricing page). */
   buy?: { plan: PaidPlan; interval: Interval };
+  /** Plans that renew automatically can be started (indexx Pay takes the payments). */
+  subscriptions?: boolean;
+  /** The plan that renews, if any. */
+  subscription?: SubscriptionShown | null;
+  /** Back from indexx Pay's sign-up page. */
+  subscribed?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -153,23 +163,45 @@ export function PlansView({
     buy && mode !== 'off' ? offerFor(buy.plan, buy.interval) : null,
   );
   const [message, setMessage] = useState<{ tone: 'neutral' | 'warning' | 'success'; text: string } | null>(
-    cancelled
-      ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' }
-      : buy && !offerFor(buy.plan, buy.interval)
-        ? {
-            tone: 'neutral',
-            text: `You’re on ${PLAN_NAMES[current]}, which includes ${PLAN_NAMES[buy.plan]}.`,
-          }
-        : mode === 'off'
-          ? { tone: 'warning', text: 'Payments are paused for a moment. Please try again later.' }
-          : null,
+    subscribed
+      ? {
+          tone: 'success',
+          text: 'You’re subscribed. Your plan renews automatically; manage it here any time.',
+        }
+      : cancelled
+        ? { tone: 'neutral', text: 'Payment cancelled. Nothing was charged.' }
+        : buy && !offerFor(buy.plan, buy.interval)
+          ? {
+              tone: 'neutral',
+              text: `You’re on ${PLAN_NAMES[current]}, which includes ${PLAN_NAMES[buy.plan]}.`,
+            }
+          : mode === 'off'
+            ? { tone: 'warning', text: 'Payments are paused for a moment. Please try again later.' }
+            : null,
   );
+
+  // Back from indexx Pay: its message may land a moment after the shopper does.
+  useEffect(() => {
+    if (!subscribed) return;
+    const t = setTimeout(() => router.refresh(), 2500);
+    return () => clearTimeout(t);
+  }, [subscribed, router]);
+
+  const [going, setGoing] = useState(false);
+  const leave = async (to: () => Promise<{ kind: 'left' } | { kind: 'error'; message: string }>) => {
+    setGoing(true);
+    const r = await to();
+    if (r.kind === 'error') {
+      setGoing(false);
+      setMessage({ tone: 'warning', text: r.message });
+    }
+  };
 
   // Back from Stripe without paying, or here to buy: tidy the address.
   useEffect(() => {
-    if (cancelled || buy)
+    if (cancelled || buy || subscribed)
       window.history.replaceState(null, '', initialTab === 'business' ? '?tab=business' : pathname);
-  }, [cancelled, buy, initialTab, pathname]);
+  }, [cancelled, buy, subscribed, initialTab, pathname]);
 
   const pick = (t: string) => {
     const next = t === 'business' ? 'business' : 'personal';
@@ -178,10 +210,17 @@ export function PlansView({
   };
 
   const paid = current !== 'free';
+  // A plan that renews: paying again by hand would pay twice.
+  const renewing = !!subscription;
   const left = paidUntil ? daysLeft(paidUntil) : null;
   const soon = left !== null && left <= REMIND_DAYS;
-  const title =
-    ended && !paid
+  const title = subscription
+    ? subscription.paymentDue
+      ? `Your ${PLAN_NAMES[subscription.plan]} payment didn’t go through`
+      : subscription.endsOn
+        ? `Your ${PLAN_NAMES[subscription.plan]} plan ends on ${formatDay(subscription.endsOn)}`
+        : `You’re on ${PLAN_NAMES[subscription.plan]}${subscription.renewsOn ? `, renewing ${formatDay(subscription.renewsOn)}` : ''}`
+    : ended && !paid
       ? `Your ${PLAN_NAMES[ended.plan]} plan ended on ${formatDay(ended.at)}`
       : paid && paidUntil
         ? soon
@@ -190,8 +229,13 @@ export function PlansView({
         : paid
           ? `You’re on ${PLAN_NAMES[current]}`
           : 'Pay for a month or a year';
-  const sub =
-    ended && !paid
+  const sub = subscription
+    ? subscription.paymentDue
+      ? 'Update your card or pay another way within 14 days to keep your plan.'
+      : subscription.endsOn
+        ? 'You cancelled, so it won’t renew. Resume it any time before then on Manage plan.'
+        : `Your plan renews automatically every ${subscription.interval} through indexx Pay. Cancel, change plan or update your card on Manage plan.`
+    : ended && !paid
       ? 'Pay for a month or a year to get it back. Credits you bought are still yours.'
       : paid && paidUntil
         ? `Nothing renews by itself. Add a month or a year before ${formatDay(paidUntil)} to keep it${current === 'pro' ? ', or move up to Power for the time left' : ''}.`
@@ -204,6 +248,16 @@ export function PlansView({
       <div className="pl-head">
         <h1 className="pl-title">{title}</h1>
         <p className="pl-sub">{sub}</p>
+        {renewing && (
+          <Button
+            className="pl-manage"
+            variant={subscription!.paymentDue ? 'primary' : 'secondary'}
+            disabled={going}
+            onClick={() => leave(openManage)}
+          >
+            Manage plan
+          </Button>
+        )}
       </div>
       {message && (
         <Banner tone={message.tone} className="pl-banner" onDismiss={() => setMessage(null)}>
@@ -300,7 +354,16 @@ export function PlansView({
                         : p.blurb}
                   </p>
 
-                  {offer ? (
+                  {renewing && p.key !== 'free' ? (
+                    <Button
+                      className="pl-cta"
+                      variant={isCurrent ? 'primary' : 'secondary'}
+                      disabled={going}
+                      onClick={() => leave(openManage)}
+                    >
+                      {isCurrent ? 'Manage plan' : `Change to ${PLANS[p.key as PaidPlan].short}`}
+                    </Button>
+                  ) : offer ? (
                     <Button
                       className="pl-cta"
                       variant={(paid ? isCurrent || up : p.main) ? 'primary' : 'secondary'}
@@ -321,6 +384,21 @@ export function PlansView({
                     <Button className="pl-cta" variant="ghost" disabled>
                       {below ? 'Included in your plan' : 'Not available'}
                     </Button>
+                  )}
+                  {subscriptions && !renewing && p.key !== 'free' && mode !== 'off' && (
+                    <Button
+                      className="pl-cta pl-subscribe"
+                      variant="ghost"
+                      disabled={going}
+                      onClick={() => leave(() => startSubscription(p.key as PaidPlan, every))}
+                    >
+                      {`Subscribe: ${usd(price)} a ${every}, renews automatically`}
+                    </Button>
+                  )}
+                  {subscriptions && !renewing && p.key !== 'free' && paid && paidUntil && (
+                    <p className="pl-subscribe-note">
+                      First automatic charge on {formatDay(paidUntil)}, when your paid time ends.
+                    </p>
                   )}
 
                   <ul className="pl-feats">
@@ -391,7 +469,10 @@ export function PlansView({
       <p className="pl-foot">
         {provider === 'indexx_pay' ? <IndexxPayMark size={14} /> : <Icon name="lock" size={14} />} Paid
         securely with {providerName(provider)}; your payment details never reach us. Prices in US dollars;
-        your bank may add a conversion fee. Plans are for your Personal space and never renew by themselves.
+        your bank may add a conversion fee. Plans are for your Personal space.{' '}
+        {subscriptions
+          ? 'Pay once, or subscribe to renew automatically and cancel any time.'
+          : 'They never renew by themselves.'}
         {provider === 'indexx_pay' && ` ${INDEXX_PAY_SUPPORTS}`}{' '}
         <Link href="/settings/billing">See billing and usage</Link>
       </p>

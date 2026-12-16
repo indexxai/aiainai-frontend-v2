@@ -1130,6 +1130,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a plan that renews automatically (indexx Pay); returns its sign-up page */
+        post: operations["BillingController_subscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/subscription/manage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** indexx Pay’s page to manage the plan that renews (cancel, change, card) */
+        post: operations["BillingController_manageSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/billing/checkout/{id}/confirm": {
         parameters: {
             query?: never;
@@ -2629,6 +2663,20 @@ export interface components {
             /** @description Paid up to here afterwards */
             until: string;
         };
+        SubscriptionShownDto: {
+            /** @enum {string} */
+            status: "active" | "past_due" | "cancelled";
+            /** @enum {string} */
+            plan: "pro" | "plus";
+            /** @enum {string} */
+            interval: "month" | "year";
+            /** @description Next automatic charge */
+            renewsOn: string | null;
+            /** @description Cancelled: the plan ends here */
+            endsOn: string | null;
+            /** @description A renewal failed; it must be paid within 14 days */
+            paymentDue: boolean;
+        };
         BillingSummaryDto: {
             plan: components["schemas"]["PlanInfoDto"];
             credits: components["schemas"]["CreditsInfoDto"];
@@ -2649,6 +2697,10 @@ export interface components {
              * @enum {string}
              */
             checkoutProvider: "indexx_pay" | "stripe";
+            /** @description Plans that renew automatically can be started (indexx Pay takes the payments) */
+            subscriptions: boolean;
+            /** @description The plan that renews, if any */
+            subscription: components["schemas"]["SubscriptionShownDto"] | null;
         };
         HistoryItemDto: {
             id: string;
@@ -2727,6 +2779,16 @@ export interface components {
             url: string;
             /** @description A checkout for the same thing was already open; this is that one */
             reused: boolean;
+        };
+        SubscriptionRequestDto: {
+            /** @enum {string} */
+            plan: "pro" | "plus";
+            /** @enum {string} */
+            interval: "month" | "year";
+        };
+        SubscriptionStartDto: {
+            /** @description indexx Pay’s sign-up page, or its manage page */
+            url: string;
         };
         CheckoutResultDto: {
             /** @enum {string} */
@@ -5686,6 +5748,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckoutStartDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    BillingController_subscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStartDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    BillingController_manageSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionStartDto"];
                 };
             };
             401: {

@@ -1,0 +1,101 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/settings/billing/plans',
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock('@/components/shell/crumbs', () => ({ useShellCrumbs: () => undefined }));
+vi.mock('./plans.css', () => ({}));
+const subscribe = vi.fn(async () => ({ kind: 'left' as const }));
+const manage = vi.fn(async () => ({ kind: 'left' as const }));
+vi.mock('./subscriptions', () => ({
+  startSubscription: (...a: unknown[]) => subscribe(...(a as [])),
+  openManage: () => manage(),
+}));
+
+import { PlansView } from './PlansView';
+import type { PlanOffer } from './checkout';
+
+const until = new Date(Date.now() + 40 * 86_400_000).toISOString();
+const offers: PlanOffer[] = [
+  { plan: 'pro', interval: 'month', kind: 'buy', cents: 2000, credits: 2000, monthlyCredits: 2000, until },
+  { plan: 'plus', interval: 'month', kind: 'buy', cents: 5000, credits: 7500, monthlyCredits: 7500, until },
+];
+const base = {
+  current: 'free' as const,
+  offers,
+  paidUntil: null,
+  interval: null,
+  ended: null,
+  mode: 'live' as const,
+  provider: 'indexx_pay' as const,
+  spendable: 0,
+  initialTab: 'personal' as const,
+};
+
+describe('PlansView: plans that renew', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('offers Subscribe next to Pay once when indexx Pay takes the payments', () => {
+    render(<PlansView {...base} subscriptions subscription={null} />);
+    fireEvent.click(screen.getAllByRole('button', { name: /Subscribe/ })[0]!);
+    expect(subscribe).toHaveBeenCalledWith('pro', 'month');
+    expect(screen.getByRole('button', { name: /Get Plus for \$20/ })).toBeTruthy();
+  });
+
+  it('shows no Subscribe button when subscriptions are off', () => {
+    render(<PlansView {...base} subscriptions={false} subscription={null} />);
+    expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull();
+  });
+
+  it('a subscriber sees when it renews and Manage plan instead of paying again', () => {
+    render(
+      <PlansView
+        {...base}
+        current="pro"
+        paidUntil={until}
+        interval="month"
+        subscriptions
+        subscription={{
+          status: 'active',
+          plan: 'pro',
+          interval: 'month',
+          renewsOn: until,
+          endsOn: null,
+          paymentDue: false,
+        }}
+      />,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/renewing/);
+    expect(screen.getAllByText(/renews automatically/i).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add a month/ })).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: /Manage plan/ })[0]!);
+    expect(manage).toHaveBeenCalled();
+  });
+
+  it('a renewal that failed asks them to update their card', () => {
+    render(
+      <PlansView
+        {...base}
+        current="pro"
+        paidUntil={until}
+        interval="month"
+        subscriptions
+        subscription={{
+          status: 'past_due',
+          plan: 'pro',
+          interval: 'month',
+          renewsOn: until,
+          endsOn: null,
+          paymentDue: true,
+        }}
+      />,
+    );
+    expect(screen.getByText(/payment didn’t go through/i)).toBeTruthy();
+  });
+});

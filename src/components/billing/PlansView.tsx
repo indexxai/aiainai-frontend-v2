@@ -354,7 +354,11 @@ export function PlansView({
                         : p.blurb}
                   </p>
 
-                  {renewing && p.key !== 'free' ? (
+                  {renewing && p.key !== 'free' && !isCurrent && every !== subscription?.interval ? (
+                    <Button className="pl-cta" variant="ghost" disabled>
+                      {`Your plan renews every ${subscription?.interval}`}
+                    </Button>
+                  ) : renewing && p.key !== 'free' ? (
                     <Button
                       className="pl-cta"
                       variant={isCurrent ? 'primary' : 'secondary'}
@@ -385,16 +389,20 @@ export function PlansView({
                       {below ? 'Included in your plan' : 'Not available'}
                     </Button>
                   )}
-                  {subscriptions && !renewing && p.key !== 'free' && mode !== 'off' && (
-                    <Button
-                      className="pl-cta pl-subscribe"
-                      variant="ghost"
-                      disabled={going}
-                      onClick={() => leave(() => startSubscription(p.key as PaidPlan, every))}
-                    >
-                      {`Subscribe: ${usd(price)} a ${every}, renews automatically`}
-                    </Button>
-                  )}
+                  {subscriptions &&
+                    !renewing &&
+                    p.key !== 'free' &&
+                    mode !== 'off' &&
+                    !(paid && !paidUntil) && (
+                      <Button
+                        className="pl-cta pl-subscribe"
+                        variant="ghost"
+                        disabled={going}
+                        onClick={() => leave(() => startSubscription(p.key as PaidPlan, every))}
+                      >
+                        {`Subscribe: ${usd(price)} a ${every}, renews automatically`}
+                      </Button>
+                    )}
                   {subscriptions && !renewing && p.key !== 'free' && paid && paidUntil && (
                     <p className="pl-subscribe-note">
                       First automatic charge on {formatDay(paidUntil)}, when your paid time ends.

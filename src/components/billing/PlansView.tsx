@@ -380,7 +380,7 @@ export function PlansView({
                         ? `Upgrade to Power for ${usd(offer.cents)}`
                         : offer.kind === 'renew'
                           ? `Add a ${every} for ${usd(offer.cents)}`
-                          : `Get ${PLANS[offer.plan].short} for ${usd(offer.cents)}${subscriptions ? ', paid once' : ''}`}
+                          : `Get ${PLANS[offer.plan].short} for ${usd(offer.cents)}`}
                     </Button>
                   ) : isCurrent ? (
                     <Button className="pl-cta" disabled>
@@ -391,26 +391,6 @@ export function PlansView({
                       {below ? 'Included in your plan' : 'Not available'}
                     </Button>
                   )}
-                  {subscriptions &&
-                    !renewing &&
-                    p.key !== 'free' &&
-                    mode !== 'off' &&
-                    !(paid && !paidUntil) && (
-                      <Button
-                        className="pl-cta pl-subscribe"
-                        variant="secondary"
-                        disabled={going}
-                        onClick={() => leave(() => startSubscription(p.key as PaidPlan, every))}
-                      >
-                        {`Subscribe: ${usd(price)} a ${every}, renews automatically`}
-                      </Button>
-                    )}
-                  {subscriptions && !renewing && p.key !== 'free' && paid && paidUntil && (
-                    <p className="pl-subscribe-note">
-                      First automatic charge on {formatDay(paidUntil)}, when your paid time ends.
-                    </p>
-                  )}
-
                   <ul className="pl-feats">
                     {p.features.map(([icon, t]) => (
                       <li key={t}>
@@ -497,6 +477,7 @@ export function PlansView({
         spendable={spendable}
         fresh={cancelled}
         onPick={setConfirm}
+        subscribe={subscriptions && !renewing && mode !== 'off'}
         onOwned={(text) => {
           setMessage({ tone: 'neutral', text });
           router.refresh();

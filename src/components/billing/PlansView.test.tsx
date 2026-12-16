@@ -40,11 +40,23 @@ describe('PlansView: plans that renew', () => {
     vi.clearAllMocks();
   });
 
-  it('offers Subscribe next to Pay once when indexx Pay takes the payments', () => {
+  it('one button per plan; its window renews automatically by default', () => {
     render(<PlansView {...base} subscriptions subscription={null} />);
-    fireEvent.click(screen.getAllByRole('button', { name: /Subscribe/ })[0]!);
+    expect(screen.queryByRole('button', { name: /Subscribe:/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Get Plus for \$20/ }));
+    const auto = screen.getByRole('radio', { name: /Renew automatically/ }) as HTMLInputElement;
+    expect(auto.checked).toBe(true);
+    expect(screen.getByRole('radio', { name: /Pay once/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Subscribe for \$20 a month/ }));
     expect(subscribe).toHaveBeenCalledWith('pro', 'month');
-    expect(screen.getByRole('button', { name: /Get Plus for \$20/ })).toBeTruthy();
+  });
+
+  it('picking Pay once in the window shows the one-time payment', () => {
+    render(<PlansView {...base} subscriptions subscription={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Get Plus for \$20/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Pay once/ }));
+    expect(screen.getByRole('button', { name: /Pay \$20 with indexx Pay/ })).toBeTruthy();
+    expect(subscribe).not.toHaveBeenCalled();
   });
 
   it('shows no Subscribe button when subscriptions are off', () => {

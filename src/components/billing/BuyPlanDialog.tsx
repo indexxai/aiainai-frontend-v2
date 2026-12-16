@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Banner, Button, Dialog, Icon } from '@/ui';
 import { formatDay } from '@/lib/credits';
 import { PLAN_NAMES, PLANS, startCheckout, usd, usd2, type PlanKey, type PlanOffer } from './checkout';
+import { startSubscription } from './subscriptions';
 import { INDEXX_PAY_SUPPORTS, IndexxPayMark, providerName, type CheckoutProvider } from './provider';
 import './plans.css';
 
@@ -34,6 +35,7 @@ export function BuyPlanDialog({
   backTo,
   onPick,
   onOwned,
+  subscribe = false,
 }: {
   /** What to confirm; null keeps the dialog closed. */
   offer: PlanOffer | null;
@@ -51,7 +53,18 @@ export function BuyPlanDialog({
   onPick: (offer: PlanOffer | null) => void;
   /** They can't buy it any more (another tab changed their plan): say so. */
   onOwned: (message: string) => void;
+  /** Offer "Renew automatically" (indexx Pay subscriptions) next to paying once; it's the default. */
+  subscribe?: boolean;
 }) {
+  // "Pay once" picked for this plan and term; another plan opens on "Renew automatically" again.
+  const offerKey = offer ? `${offer.plan}|${offer.interval}` : null;
+  const [onceFor, setOnceFor] = useState<string | null>(null);
+  const once = onceFor !== null && onceFor === offerKey;
+  const setOnce = (v: boolean) => setOnceFor(v ? offerKey : null);
+  const canAuto = subscribe && !!offer && offer.kind !== 'upgrade';
+  const auto = canAuto && !once;
+  const price = offer ? PLANS[offer.plan][offer.interval] : 0;
+  const every = offer?.interval ?? 'month';
   const [openCheckout, setOpenCheckout] = useState<{ offer: PlanOffer; url: string } | null>(null);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +72,14 @@ export function BuyPlanDialog({
   const pay = async (o: PlanOffer, again = fresh) => {
     setPaying(true);
     setError(null);
+    if (auto) {
+      const r = await startSubscription(o.plan, o.interval);
+      if (r.kind === 'error') {
+        setPaying(false);
+        setError(r.message);
+      }
+      return;
+    }
     const r = await startCheckout({ kind: 'plan', plan: o.plan, interval: o.interval }, again, returnTo);
     if (r.kind === 'left') return; // the browser is on its way to Stripe
     setPaying(false);
@@ -82,7 +103,11 @@ export function BuyPlanDialog({
       <Dialog
         open={!!offer}
         title={offer ? offerTitle(offer) : ''}
-        description="One payment. It doesn’t renew by itself, and we remind you before it ends."
+        description={
+          auto
+            ? 'Renews automatically. Cancel, change plan or update your card any time on Manage plan.'
+            : 'One payment. It doesn’t renew by itself, and we remind you before it ends.'
+        }
         width={520}
         onClose={() => !paying && onPick(null)}
         footer={
@@ -97,37 +122,85 @@ export function BuyPlanDialog({
               onClick={() => offer && void pay(offer)}
             >
               {provider === 'indexx_pay' && !paying && <IndexxPayMark />}
-              {offer ? `Pay ${usd(offer.cents)} with ${providerName(provider)}` : 'Pay'}
+              {!offer
+                ? 'Pay'
+                : auto
+                  ? `Subscribe for ${usd(price)} a ${every}`
+                  : `Pay ${usd(offer.cents)} with ${providerName(provider)}`}
             </Button>
           </>
         }
       >
         {offer && (
           <div className="pl-offer">
-            <div className="pl-lines">
-              <div>
-                <span>
-                  {offer.kind === 'upgrade'
-                    ? `${PLANS[offer.plan].name} until ${until}, from ${PLAN_NAMES[current]}`
-                    : `${PLANS[offer.plan].name}, ${offer.interval === 'year' ? '1 year' : '1 month'}${offer.kind === 'renew' ? ' more' : ''}`}
-                </span>
-                <b>{usd2(offer.cents)}</b>
+            {canAuto && (
+              <div className="pl-choices" role="radiogroup" aria-label="How to pay">
+                <label className={`pl-choice${auto ? ' on' : ''}`}>
+                  <input type="radio" name="pl-how" checked={auto} onChange={() => setOnce(false)} />
+                  <span>
+                    <b>
+                      Renew automatically: {usd(price)} a {every}
+                    </b>
+                    <small>Card or PayPal. Cancel any time.</small>
+                  </span>
+                </label>
+                <label className={`pl-choice${!auto ? ' on' : ''}`}>
+                  <input type="radio" name="pl-how" checked={!auto} onChange={() => setOnce(true)} />
+                  <span>
+                    <b>
+                      Pay once: {usd(offer.cents)} for {offer.interval === 'year' ? 'one year' : 'one month'}
+                    </b>
+                    <small>Any method, incl. bank, Zelle, wire or USDT. Nothing renews.</small>
+                  </span>
+                </label>
               </div>
-              <div className="muted">
-                <span>
-                  {offer.kind === 'upgrade'
-                    ? `${n(offer.credits)} more credits now, then ${n(offer.monthlyCredits)} every month`
-                    : offer.kind === 'renew'
-                      ? `${n(offer.monthlyCredits)} credits every month, as now`
-                      : `${n(offer.monthlyCredits)} credits now, then every month`}
-                </span>
-                <span>until {until}</span>
+            )}
+            {!auto && (
+              <div className="pl-lines">
+                <div>
+                  <span>
+                    {offer.kind === 'upgrade'
+                      ? `${PLANS[offer.plan].name} until ${until}, from ${PLAN_NAMES[current]}`
+                      : `${PLANS[offer.plan].name}, ${offer.interval === 'year' ? '1 year' : '1 month'}${offer.kind === 'renew' ? ' more' : ''}`}
+                  </span>
+                  <b>{usd2(offer.cents)}</b>
+                </div>
+                <div className="muted">
+                  <span>
+                    {offer.kind === 'upgrade'
+                      ? `${n(offer.credits)} more credits now, then ${n(offer.monthlyCredits)} every month`
+                      : offer.kind === 'renew'
+                        ? `${n(offer.monthlyCredits)} credits every month, as now`
+                        : `${n(offer.monthlyCredits)} credits now, then every month`}
+                  </span>
+                  <span>until {until}</span>
+                </div>
+                <div className="total">
+                  <span>Total today</span>
+                  <b>{usd2(offer.cents)} USD</b>
+                </div>
               </div>
-              <div className="total">
-                <span>Total today</span>
-                <b>{usd2(offer.cents)} USD</b>
+            )}
+            {auto && (
+              <div className="pl-lines">
+                <div>
+                  <span>
+                    {PLANS[offer.plan].name}, every {every}
+                  </span>
+                  <b>{usd2(price)}</b>
+                </div>
+                <div className="muted">
+                  <span>{n(offer.monthlyCredits)} credits every month</span>
+                  <span>until you cancel</span>
+                </div>
+                <div className="total">
+                  <span>
+                    {offer.kind === 'renew' ? 'First charge when your paid time ends' : 'Total today'}
+                  </span>
+                  <b>{offer.kind === 'renew' ? '' : `${usd2(price)} USD`}</b>
+                </div>
               </div>
-            </div>
+            )}
             <ul className="pl-points">
               <li>
                 <Icon name="check" size={16} />
@@ -145,7 +218,9 @@ export function BuyPlanDialog({
               </li>
               <li>
                 <Icon name="bell" size={16} />
-                No automatic charges. We remind you before {until}; pay again to keep the plan.
+                {auto
+                  ? `Charged every ${every} until you cancel. Cancel, change plan or update your card on Manage plan.`
+                  : `No automatic charges. We remind you before ${until}; pay again to keep the plan.`}
               </li>
               <li>
                 <Icon name="receipt" size={16} />

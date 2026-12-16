@@ -380,7 +380,7 @@ export function PlansView({
                         ? `Upgrade to Power for ${usd(offer.cents)}`
                         : offer.kind === 'renew'
                           ? `Add a ${every} for ${usd(offer.cents)}`
-                          : `Get ${PLANS[offer.plan].short} for ${usd(offer.cents)}`}
+                          : `Get ${PLANS[offer.plan].short} for ${usd(offer.cents)}${subscriptions ? ', paid once' : ''}`}
                     </Button>
                   ) : isCurrent ? (
                     <Button className="pl-cta" disabled>
@@ -415,7 +415,9 @@ export function PlansView({
                     {p.features.map(([icon, t]) => (
                       <li key={t}>
                         <Icon name={icon} size={18} />
-                        {t}
+                        {subscriptions && t.endsWith('Nothing renews by itself')
+                          ? 'Pay once, or subscribe and cancel any time'
+                          : t}
                       </li>
                     ))}
                   </ul>

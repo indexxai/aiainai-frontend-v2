@@ -150,7 +150,7 @@ export function BuyPlanDialog({
                     <b>
                       Pay once: {usd(offer.cents)} for {offer.interval === 'year' ? 'one year' : 'one month'}
                     </b>
-                    <small>Any method, incl. bank, Zelle, wire or USDT. Nothing renews.</small>
+                    <small>Any method, incl. Venmo, bank, Zelle or wire. Nothing renews.</small>
                   </span>
                 </label>
               </div>

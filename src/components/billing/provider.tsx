@@ -7,7 +7,7 @@ export function providerName(p: CheckoutProvider | undefined): string {
 
 /** The ways indexx Pay takes a payment, for the line under the pay buttons. */
 export const INDEXX_PAY_SUPPORTS =
-  'indexx Pay supports Card, Apple Pay, Google Pay, PayPal, bank (ACH), Zelle, wire or USDT.';
+  'indexx Pay supports Card, Apple Pay, Google Pay, PayPal, Venmo, bank (ACH), Zelle or wire.';
 
 /** indexx Pay's mark, for the pay button and the "Paid securely" lines. */
 export function IndexxPayMark({ size = 16 }: { size?: number }) {
